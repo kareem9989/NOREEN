@@ -263,17 +263,29 @@ body.viewer-mode #addBtn, body.viewer-mode [id^="add"][id$="Btn"], body.viewer-m
 body.viewer-mode #undoDispatchBtn, body.viewer-mode #lsEdit, body.viewer-mode #lsSave, body.viewer-mode #thresholdInput, body.viewer-mode #applyThreshold,
 body.viewer-mode .modal #saveBtn, body.viewer-mode .modal #draftBtn, body.viewer-mode .modal #confirmBtn, body.viewer-mode .btn-danger{display:none !important;}
 #printArea .pr-header{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:3px solid #2D2B74;padding-bottom:14px;margin-bottom:18px;}
+.mg-screen .pr-header{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:3px solid #2D2B74;padding-bottom:14px;margin-bottom:18px;}
 #printArea .pr-brand{font-size:22px;font-weight:800;color:#2D2B74;}
+.mg-screen .pr-brand{font-size:22px;font-weight:800;color:#2D2B74;}
 #printArea .pr-brand span{color:#FEB913;}
+.mg-screen .pr-brand span{color:#FEB913;}
 #printArea .pr-title{font-size:15px;font-weight:700;color:#1E1D3D;margin-top:4px;}
+.mg-screen .pr-title{font-size:15px;font-weight:700;color:#1E1D3D;margin-top:4px;}
 #printArea .pr-meta{text-align:left;font-size:11.5px;color:#6B698F;line-height:1.6;}
+.mg-screen .pr-meta{text-align:left;font-size:11.5px;color:#6B698F;line-height:1.6;}
 #printArea table{width:100%;max-width:100%;border-collapse:collapse;font-size:10.5px;margin-top:6px;table-layout:auto;}
+.mg-screen table{width:100%;max-width:100%;border-collapse:collapse;font-size:10.5px;margin-top:6px;table-layout:auto;}
 #printArea td,#printArea th{word-break:break-word;white-space:normal !important;}
+.mg-screen td,.mg-screen th{word-break:break-word;white-space:normal !important;}
 #printArea th{background:#EDECFA;color:#2D2B74;padding:6px 6px;text-align:right;border:1px solid #E6E5F2;font-weight:700;}
+.mg-screen th{background:#EDECFA;color:#2D2B74;padding:6px 6px;text-align:right;border:1px solid #E6E5F2;font-weight:700;}
 #printArea td{padding:5px 6px;border:1px solid #E6E5F2;text-align:right;}
+.mg-screen td{padding:5px 6px;border:1px solid #E6E5F2;text-align:right;}
 #printArea tfoot td{font-weight:800;background:#FFF3D6;}
+.mg-screen tfoot td{font-weight:800;background:#FFF3D6;}
 #printArea .pr-groupline td{background:#F5F5FB;font-weight:800;color:#2D2B74;}
+.mg-screen .pr-groupline td{background:#F5F5FB;font-weight:800;color:#2D2B74;}
 #printArea .pr-foot{margin-top:18px;font-size:10.5px;color:#9B98BE;text-align:center;}
+.mg-screen .pr-foot{margin-top:18px;font-size:10.5px;color:#9B98BE;text-align:center;}
 @media print{
   body *{visibility:hidden;}
   #printArea, #printArea *{visibility:visible;}
@@ -298,6 +310,20 @@ body.viewer-mode .modal #saveBtn, body.viewer-mode .modal #draftBtn, body.viewer
 .fo-pct.done{color:var(--ok);}
 .fo-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;}
 
+/* ===== تقرير الإدارة اليومي ===== */
+.mg-screen{background:#fff;color:#1E1D3D;border-radius:16px;padding:22px;box-shadow:0 6px 22px rgba(32,30,86,.08);max-width:900px;margin:0 auto;}
+#printArea .mg-empty,.mg-screen .mg-empty{border:1px dashed #D9D8EC;border-radius:10px;padding:8px 12px;font-size:11px;color:#6B698F;}
+#printArea .mg-alerts,.mg-screen .mg-alerts{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+#printArea .mg-alert,.mg-screen .mg-alert{border-radius:10px;padding:8px 12px;font-size:11px;border:1px solid #E6E5F2;background:#FAFAFE;}
+#printArea .mg-alert b,.mg-screen .mg-alert b{display:block;font-size:11.5px;color:#2D2B74;margin-bottom:3px;}
+#printArea .mg-alert.r,.mg-screen .mg-alert.r{background:#FDE7EA;border-color:#F5C2CB;}
+#printArea .mg-alert.r b,.mg-screen .mg-alert.r b{color:#B4233A;}
+#printArea .mg-alert.ok,.mg-screen .mg-alert.ok{background:#E3F6EE;border-color:#BFE8D6;}
+#printArea .mg-alert.ok b,.mg-screen .mg-alert.ok b{color:#137A57;}
+#printArea .mg-up,.mg-screen .mg-up{color:#B4233A;font-weight:800;}
+#printArea .mg-down,.mg-screen .mg-down{color:#137A57;font-weight:800;}
+#printArea .mg-sub,.mg-screen .mg-sub{font-size:11.5px;font-weight:800;color:#2D2B74;margin:8px 0 4px;}
+
 /* ===== تقرير الصالة: الفورم ===== */
 .hl-sec{border:1px solid var(--border);border-radius:14px;padding:14px;margin-bottom:12px;}
 .hl-sec h4{margin:0 0 10px;font-size:14px;color:var(--navy);display:flex;align-items:center;gap:8px;}
@@ -315,64 +341,121 @@ body.viewer-mode .modal #saveBtn, body.viewer-mode .modal #draftBtn, body.viewer
 
 /* ===== تقرير أوردرات الإنتاج التام (طباعة) ===== */
 #printArea .fr-order{border:1px solid #E6E5F2;border-radius:12px;padding:10px 12px;margin-bottom:12px;break-inside:avoid;}
+.mg-screen .fr-order{border:1px solid #E6E5F2;border-radius:12px;padding:10px 12px;margin-bottom:12px;break-inside:avoid;}
 #printArea .fr-oh{display:flex;align-items:center;gap:10px;margin-bottom:8px;}
+.mg-screen .fr-oh{display:flex;align-items:center;gap:10px;margin-bottom:8px;}
 #printArea .fr-oh b{font-size:14px;color:#2D2B74;}
+.mg-screen .fr-oh b{font-size:14px;color:#2D2B74;}
 #printArea .fr-oh .st{font-size:10px;padding:2px 9px;border-radius:999px;background:#EDECFA;color:#2D2B74;font-weight:800;}
+.mg-screen .fr-oh .st{font-size:10px;padding:2px 9px;border-radius:999px;background:#EDECFA;color:#2D2B74;font-weight:800;}
 #printArea .fr-oh .st.c{background:#E3F6EE;color:#137A57;}
+.mg-screen .fr-oh .st.c{background:#E3F6EE;color:#137A57;}
 #printArea .fr-oh .bar{flex:1;max-width:220px;height:9px;border-radius:5px;background:#EDECFA;overflow:hidden;margin-inline-start:auto;}
+.mg-screen .fr-oh .bar{flex:1;max-width:220px;height:9px;border-radius:5px;background:#EDECFA;overflow:hidden;margin-inline-start:auto;}
 #printArea .fr-oh .bar i{display:block;height:100%;background:#FEB913;}
+.mg-screen .fr-oh .bar i{display:block;height:100%;background:#FEB913;}
 #printArea .fr-oh .bar i.d{background:#1FA97C;}
+.mg-screen .fr-oh .bar i.d{background:#1FA97C;}
 #printArea .fr-oh .p{font-weight:800;font-size:13px;color:#2D2B74;min-width:46px;text-align:left;}
+.mg-screen .fr-oh .p{font-weight:800;font-size:13px;color:#2D2B74;min-width:46px;text-align:left;}
 #printArea .fr-pb{display:flex;align-items:center;gap:6px;}
+.mg-screen .fr-pb{display:flex;align-items:center;gap:6px;}
 #printArea .fr-pb .hr-bar{flex:1;}
+.mg-screen .fr-pb .hr-bar{flex:1;}
 #printArea .fr-pb .hr-bar i{background:#FEB913;}
+.mg-screen .fr-pb .hr-bar i{background:#FEB913;}
 #printArea .fr-pb .hr-bar i.d{background:#1FA97C;}
+.mg-screen .fr-pb .hr-bar i.d{background:#1FA97C;}
 #printArea .fr-rem{color:#B4233A;font-weight:800;}
+.mg-screen .fr-rem{color:#B4233A;font-weight:800;}
 #printArea .fr-order td,#printArea .fr-order th{white-space:nowrap !important;}
+.mg-screen .fr-order td,.mg-screen .fr-order th{white-space:nowrap !important;}
 #printArea .fr-order td:nth-child(2),#printArea .fr-order th:nth-child(2){white-space:normal !important;}
+.mg-screen .fr-order td:nth-child(2),.mg-screen .fr-order th:nth-child(2){white-space:normal !important;}
 #printArea .fr-order th:first-child{width:28px !important;}
+.mg-screen .fr-order th:first-child{width:28px !important;}
 #printArea .fr-ok{color:#137A57;font-weight:800;}
+.mg-screen .fr-ok{color:#137A57;font-weight:800;}
 
 /* ===== تقرير الصالة: ورقة الطباعة ===== */
 #printArea .hr-page{font-family:'Cairo','Tajawal',Tahoma,Arial,sans-serif;color:#1E1D3D;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
+.mg-screen .hr-page{font-family:'Cairo','Tajawal',Tahoma,Arial,sans-serif;color:#1E1D3D;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
 #printArea .hr-top{display:flex;justify-content:space-between;align-items:center;gap:16px;padding-bottom:12px;}
+.mg-screen .hr-top{display:flex;justify-content:space-between;align-items:center;gap:16px;padding-bottom:12px;}
 #printArea .hr-top img{height:58px;}
+.mg-screen .hr-top img{height:58px;}
 #printArea .hr-title{font-size:22px;font-weight:800;color:#2D2B74;line-height:1.3;}
+.mg-screen .hr-title{font-size:22px;font-weight:800;color:#2D2B74;line-height:1.3;}
 #printArea .hr-sub{font-size:11px;color:#6B698F;margin-top:2px;}
+.mg-screen .hr-sub{font-size:11px;color:#6B698F;margin-top:2px;}
 #printArea .hr-band{height:6px;border-radius:4px;background:linear-gradient(90deg,#FEB913 0 22%,#2D2B74 22% 100%);margin-bottom:14px;}
+.mg-screen .hr-band{height:6px;border-radius:4px;background:linear-gradient(90deg,#FEB913 0 22%,#2D2B74 22% 100%);margin-bottom:14px;}
 #printArea .hr-info{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:12px;}
+.mg-screen .hr-info{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:12px;}
 #printArea .hr-info div{border:1px solid #E6E5F2;border-radius:10px;padding:7px 10px;background:#FAFAFE;}
+.mg-screen .hr-info div{border:1px solid #E6E5F2;border-radius:10px;padding:7px 10px;background:#FAFAFE;}
 #printArea .hr-info b{display:block;font-size:9.5px;color:#6B698F;font-weight:700;margin-bottom:2px;}
+.mg-screen .hr-info b{display:block;font-size:9.5px;color:#6B698F;font-weight:700;margin-bottom:2px;}
 #printArea .hr-info span{font-size:12.5px;font-weight:800;color:#1E1D3D;}
+.mg-screen .hr-info span{font-size:12.5px;font-weight:800;color:#1E1D3D;}
 #printArea .hr-kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:14px;}
+.mg-screen .hr-kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:14px;}
 #printArea .hr-kpi{border-radius:12px;padding:10px 12px;background:#2D2B74;color:#fff;}
+.mg-screen .hr-kpi{border-radius:12px;padding:10px 12px;background:#2D2B74;color:#fff;}
 #printArea .hr-kpi.g{background:#FEB913;color:#2D2B74;}
+.mg-screen .hr-kpi.g{background:#FEB913;color:#2D2B74;}
 #printArea .hr-kpi.l{background:#EDECFA;color:#2D2B74;}
+.mg-screen .hr-kpi.l{background:#EDECFA;color:#2D2B74;}
 #printArea .hr-kpi.r{background:#FDE7EA;color:#B4233A;}
+.mg-screen .hr-kpi.r{background:#FDE7EA;color:#B4233A;}
 #printArea .hr-kpi b{display:block;font-size:9.5px;font-weight:700;opacity:.85;}
+.mg-screen .hr-kpi b{display:block;font-size:9.5px;font-weight:700;opacity:.85;}
 #printArea .hr-kpi span{font-size:19px;font-weight:800;}
+.mg-screen .hr-kpi span{font-size:19px;font-weight:800;}
 #printArea .hr-kpi small{font-size:11px;font-weight:700;}
+.mg-screen .hr-kpi small{font-size:11px;font-weight:700;}
 #printArea .hr-sec{margin-bottom:12px;break-inside:avoid;}
+.mg-screen .hr-sec{margin-bottom:12px;break-inside:avoid;}
 #printArea .hr-sec h3{font-size:13px;font-weight:800;color:#2D2B74;margin:0 0 6px;display:flex;align-items:center;gap:7px;}
+.mg-screen .hr-sec h3{font-size:13px;font-weight:800;color:#2D2B74;margin:0 0 6px;display:flex;align-items:center;gap:7px;}
 #printArea .hr-sec h3 i{font-style:normal;display:inline-flex;width:20px;height:20px;border-radius:50%;background:#FEB913;color:#2D2B74;font-size:11px;align-items:center;justify-content:center;}
+.mg-screen .hr-sec h3 i{font-style:normal;display:inline-flex;width:20px;height:20px;border-radius:50%;background:#FEB913;color:#2D2B74;font-size:11px;align-items:center;justify-content:center;}
 #printArea .hr-grid2{display:grid;grid-template-columns:1.15fr 1fr;gap:12px;}
+.mg-screen .hr-grid2{display:grid;grid-template-columns:1.15fr 1fr;gap:12px;}
 #printArea .hr-page table{font-size:11px;margin-top:0;}
+.mg-screen .hr-page table{font-size:11px;margin-top:0;}
 #printArea .hr-page th{background:#2D2B74;color:#fff;border-color:#2D2B74;}
+.mg-screen .hr-page th{background:#2D2B74;color:#fff;border-color:#2D2B74;}
 #printArea .hr-page tbody tr:nth-child(even) td{background:#FAFAFE;}
+.mg-screen .hr-page tbody tr:nth-child(even) td{background:#FAFAFE;}
 #printArea .hr-page tfoot td{background:#FFF3D6;color:#2D2B74;}
+.mg-screen .hr-page tfoot td{background:#FFF3D6;color:#2D2B74;}
 #printArea .hr-bar{height:7px;border-radius:4px;background:#EDECFA;overflow:hidden;min-width:50px;}
+.mg-screen .hr-bar{height:7px;border-radius:4px;background:#EDECFA;overflow:hidden;min-width:50px;}
 #printArea .hr-bar i{display:block;height:100%;background:#E0435B;border-radius:4px;}
+.mg-screen .hr-bar i{display:block;height:100%;background:#E0435B;border-radius:4px;}
 #printArea .hr-chips{display:flex;flex-wrap:wrap;gap:5px;}
+.mg-screen .hr-chips{display:flex;flex-wrap:wrap;gap:5px;}
 #printArea .hr-chips span{padding:3px 11px;border-radius:999px;background:#FFF3D6;color:#2D2B74;font-weight:800;font-size:11px;border:1px solid #FEB913;}
+.mg-screen .hr-chips span{padding:3px 11px;border-radius:999px;background:#FFF3D6;color:#2D2B74;font-weight:800;font-size:11px;border:1px solid #FEB913;}
 #printArea .hr-workers{display:grid;grid-template-columns:repeat(3,1fr);gap:5px 10px;font-size:10.5px;}
+.mg-screen .hr-workers{display:grid;grid-template-columns:repeat(3,1fr);gap:5px 10px;font-size:10.5px;}
 #printArea .hr-workers div{display:flex;gap:6px;padding:4px 8px;border-bottom:1px dashed #E6E5F2;}
+.mg-screen .hr-workers div{display:flex;gap:6px;padding:4px 8px;border-bottom:1px dashed #E6E5F2;}
 #printArea .hr-workers em{font-style:normal;font-weight:800;color:#FEB913;min-width:16px;}
+.mg-screen .hr-workers em{font-style:normal;font-weight:800;color:#FEB913;min-width:16px;}
 #printArea .hr-workers small{margin-inline-start:auto;color:#6B698F;}
+.mg-screen .hr-workers small{margin-inline-start:auto;color:#6B698F;}
 #printArea .hr-notes{border:1px solid #E6E5F2;border-radius:10px;padding:8px 12px;font-size:11px;min-height:34px;background:#FAFAFE;}
+.mg-screen .hr-notes{border:1px solid #E6E5F2;border-radius:10px;padding:8px 12px;font-size:11px;min-height:34px;background:#FAFAFE;}
 #printArea .hr-sign{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:22px;}
+.mg-screen .hr-sign{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:22px;}
 #printArea .hr-sign div{text-align:center;font-size:11px;font-weight:700;color:#2D2B74;}
+.mg-screen .hr-sign div{text-align:center;font-size:11px;font-weight:700;color:#2D2B74;}
 #printArea .hr-sign .ln{height:34px;border-bottom:1.5px solid #2D2B74;margin-bottom:5px;font-weight:600;color:#1E1D3D;display:flex;align-items:flex-end;justify-content:center;padding-bottom:3px;}
+.mg-screen .hr-sign .ln{height:34px;border-bottom:1.5px solid #2D2B74;margin-bottom:5px;font-weight:600;color:#1E1D3D;display:flex;align-items:flex-end;justify-content:center;padding-bottom:3px;}
 #printArea .hr-foot{margin-top:14px;padding-top:8px;border-top:2px solid #FEB913;display:flex;justify-content:space-between;font-size:9.5px;color:#6B698F;}
+.mg-screen .hr-foot{margin-top:14px;padding-top:8px;border-top:2px solid #FEB913;display:flex;justify-content:space-between;font-size:9.5px;color:#6B698F;}
 
 /* الوحدة جنب الرصيد */
 .unit-banner{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:12px 16px;padding:10px 14px;border-radius:12px;background:rgba(220,53,69,.08);color:var(--ink);font-size:13px;}
@@ -722,7 +805,7 @@ input.trc-picked{border-color:var(--ok) !important;}
       </div>
     </div>
     <nav class="nav" id="navList"></nav>
-    <div class="sidebar-foot">نظام إدارة المخازن والإنتاج<br>EgyGulf Foods © 2026<br><span style="color:var(--gold);font-weight:700;">نسخة 31-10 — v37</span></div>
+    <div class="sidebar-foot">نظام إدارة المخازن والإنتاج<br>EgyGulf Foods © 2026<br><span style="color:var(--gold);font-weight:700;">نسخة 01-11 — v38</span></div>
   </aside>
 
   <div class="main">
@@ -1425,6 +1508,7 @@ function showToast(msg){
 
 /* ================= NAV ================= */
 const TABS = [
+  {id:'mgmtDaily', label:'تقرير الإدارة اليومي', ic:'card'},
   {id:'dashboard', label:'لوحة القيادة', ic:'dashboard'},
   {id:'cairoRequests', label:'طلبات القاهرة', ic:'bell'},
   {id:'purchaseRequests', label:'طلبات مشتريات', ic:'orders'},
@@ -1454,6 +1538,7 @@ const TABS = [
 ];
 const TITLES = {
   dashboard:['لوحة القيادة','نظرة عامة على المخازن والإنتاج'],
+  mgmtDaily:['تقرير الإدارة اليومي','ملخص اليوم للإدارة: الإنتاج، التعبئة، الهالك، الأوردرات، حركة الخامات والتنبيهات — بيطلع لوحده من داتا السيستم'],
   cairoRequests:['طلبات القاهرة','طلبات عينات وأوردرات فريق القاهرة عشان طنطا تجهزها'],
   shortageReports:['تقارير العجز','أمين المخزن بيكتب العجز وسببه، والأدمن بيراجعه ويعتمده'],
   purchaseRequests:['طلبات مشتريات','اطلب خامة محتاجينها والأدمن يوافق عليها قبل الشراء'],
@@ -6718,6 +6803,162 @@ function openStockMoveModal(kind){
   });
 }
 
+/* ================= تقرير الإدارة اليومي =================
+   بيتجمع لوحده من داتا السيستم ليوم واحد: الإنتاج، التعبئة، الهالك، الأوردرات، حركة الخامات، والتنبيهات. */
+let mgDate = '';
+function mgShiftDate(d, n){ const x=new Date(d+'T12:00:00'); x.setDate(x.getDate()+n); return x.toISOString().slice(0,10); }
+function mgData(D){
+  const f=n=>Math.round((Number(n)||0)*100)/100;
+  const hall=(DB.hallReports||[]).filter(r=>r.date===D);
+  const man=hall.filter(r=>r.dept==='manufacturing'), pack=hall.filter(r=>r.dept==='packaging');
+  const manKg=f(man.reduce((t,r)=>t+hallTotal(r),0));
+  const batches=man.reduce((t,r)=>t+(Number(r.batches)||0),0), glu=man.reduce((t,r)=>t+(Number(r.glucose)||0),0), sug=man.reduce((t,r)=>t+(Number(r.sugar)||0),0);
+  const packRec={}, packOut={};
+  pack.forEach(r=>{ Object.entries(hallRecGroups(r)).forEach(([u,v])=>packRec[u]=f((packRec[u]||0)+v)); (r.products||[]).forEach(p=>{ if(p.packed){ const u=p.packedUnit||''; packOut[u]=f((packOut[u]||0)+Number(p.packed)); } }); });
+  const manLbl=whLabel('manufacturing'), packLbl=whLabel('packaging');
+  const wOf=(lbl,d1,d2)=>(DB.waste||[]).filter(w=>{ const wl=(w.warehouse||'').trim(); return (wl===lbl || (!wl && lbl===manLbl)) && w.date>=d1 && w.date<=d2; });
+  const kgSum=arr=>f(arr.filter(w=>hu(w.unit)==='كجم').reduce((t,w)=>t+(Number(w.qty)||0),0));
+  const wMan=wOf(manLbl,D,D), wPack=wOf(packLbl,D,D);
+  const wManKg=kgSum(wMan), wPackKg=kgSum(wPack);
+  const packKg=packRec['كجم']||0;
+  const pct=(a,b)=>b>0?Math.round(a/b*1000)/10:null;
+  // متوسط الشهر لحد اليوم ده (من غير اليوم نفسه) للمقارنة
+  const m0=D.slice(0,8)+'01', mPrev=mgShiftDate(D,-1);
+  const mHall=(DB.hallReports||[]).filter(r=>r.date>=m0 && r.date<=mPrev);
+  const mManKg=mHall.filter(r=>r.dept==='manufacturing').reduce((t,r)=>t+hallTotal(r),0);
+  const mPackKg=mHall.filter(r=>r.dept==='packaging').reduce((t,r)=>t+(hallRecGroups(r)['كجم']||0),0);
+  const avgMan = D>m0 ? pct(kgSum(wOf(manLbl,m0,mPrev)), mManKg) : null;
+  const avgPack = D>m0 ? pct(kgSum(wOf(packLbl,m0,mPrev)), mPackKg) : null;
+  const byType=arr=>{ const m={}; arr.forEach(w=>{ const k=(w.item||'—')+'|'+hu(w.unit); m[k]=f((m[k]||0)+(Number(w.qty)||0)); }); return Object.entries(m).map(([k,v])=>{ const [t,u]=k.split('|'); return {type:t,unit:u,qty:v}; }).sort((a,b)=>b.qty-a.qty); };
+  // الأوردرات الشغالة في الإنتاج التام
+  const fin=DB.whFinished||[];
+  const orders=finOrderNames().filter(n=>!finOrderClosed(n)).map(n=>{
+    const items=fin.filter(i=>(i.country||'').trim()===n && Number(i.target)>0).map(i=>{
+      const today=(i.history||[]).filter(h=>h.date===D).reduce((t,h)=>t+(h.type==='اضافه'?1:(h.type==='صرف'&&h.noDone?-1:0))*(Number(h.qty)||0),0);
+      const t=Number(i.target), d=finItemDone(i);
+      return {name:i.name, unit:unitShow(i.unit)||i.unit||'', t, d, rem:Math.max(0,f(t-d)), p:Math.round(d/t*1000)/10, today:f(today)};
+    });
+    return {name:n, pct:finOrderPct(n), items, today:items.reduce((a,i)=>a+i.today,0)};
+  }).filter(o=>o.items.length);
+  const closedToday=(DB.finOrders||[]).filter(o=>o.status==='closed' && String(o.closedAt||'').slice(0,10)===D).map(o=>o.name);
+  // حركة الخامات
+  const mv=(DB.stockMoves||[]).filter(m=>m.arrivalDate===D);
+  const rawTr=(DB.transfers||[]).filter(t=>t.fromWarehouse==='raw' && trDocDate(t)===D && ['pending','received'].includes(trStatus(t)));
+  const trLinesOut=[]; rawTr.forEach(t=>trLines(t).forEach(l=>trLinesOut.push({to:whLabel(t.toWarehouse), name:l.fromItemName, qty:Number(l.fromQty)||0, unit:l.unit||''})));
+  // التنبيهات
+  const low=lowStockRows(['raw','manufacturing','packaging']).filter(r=>r.low);
+  const pendingTr=(DB.transfers||[]).filter(t=>trStatus(t)==='pending');
+  const pendingShort=(DB.shortageReports||[]).filter(r=>r.status==='pending');
+  const pendingPR=(DB.purchaseRequests||[]).filter(r=>r.status==='pending');
+  const pendingPur=(DB.purchases||[]).filter(x=>purStatus(x)==='pending');
+  const brk=(DB.breakdowns||[]).filter(b=>b.date===D);
+  const brkMin=brk.reduce((t,b)=>t+totalMinutes(b.from,b.to),0);
+  return {D, man, pack, manKg, batches, glu, sug, packRec, packOut, wMan, wPack, wManKg, wPackKg, pctMan:pct(wManKg,manKg), pctPack:pct(wPackKg,packKg), avgMan, avgPack,
+    wManT:byType(wMan), wPackT:byType(wPack), orders, closedToday, mv, trLinesOut, low, pendingTr, pendingShort, pendingPR, pendingPur, brk, brkMin};
+}
+function mgReportHtml(D){
+  const R=mgData(D), f=n=>fmtNum(Math.round((Number(n)||0)*100)/100);
+  const g=m=>{ const e=Object.entries(m).filter(([,v])=>v); return e.length?e.map(([u,v])=>`${f(v)} ${esc(u)}`).join(' · '):'0'; };
+  const cmp=(p,a)=> p===null ? '' : (a===null ? '' : (p>a ? ` <span class="mg-up">▲ أعلى من متوسط الشهر (${a}%)</span>` : (p<a?` <span class="mg-down">▼ أقل من متوسط الشهر (${a}%)</span>`:` (زي متوسط الشهر)`)));
+  let sec=0; const n=()=>++sec;
+  const empty=t=>`<div class="mg-empty">${t}</div>`;
+  const wTable=(rows,total)=>rows.length?`<table><thead><tr><th style="width:24px">#</th><th>نوع الهالك</th><th>الكمية</th><th>% من الإنتاج</th></tr></thead><tbody>
+      ${rows.map((w,i)=>`<tr><td>${i+1}</td><td style="font-weight:700">${esc(w.type)}</td><td>${f(w.qty)} ${esc(w.unit)}</td><td>${total>0&&w.unit==='كجم'?Math.round(w.qty/total*1000)/10+'%':'—'}</td></tr>`).join('')}</tbody></table>`:empty('مفيش هالك متسجل');
+  const ordersToday=R.orders.filter(o=>o.today).length;
+  return `<div class="hr-page">
+    <div class="hr-top"><div><div class="hr-title">تقرير الإدارة اليومي</div><div class="hr-sub">EgyGulf Foods — نظام إدارة المخازن والإنتاج</div></div><img src="${HALL_LOGO}" alt="EgyGulf Foods"></div>
+    <div class="hr-band"></div>
+    <div class="hr-info">
+      <div><b>اليوم</b><span>${esc(hallDayName(D))} ${fmtDateAr(D)}</span></div>
+      <div><b>تقارير الصالة</b><span>تصنيع ${R.man.length} · تعبئة ${R.pack.length}</span></div>
+      <div><b>الأوردرات الشغالة</b><span>${R.orders.length}</span></div>
+      <div><b>الأعطال</b><span>${R.brk.length?`${R.brk.length} — ${Math.floor(R.brkMin/60)}س ${R.brkMin%60}د`:'مفيش'}</span></div>
+    </div>
+    <div class="hr-kpis">
+      <div class="hr-kpi"><b>إنتاج اليوم (تصنيع)</b><span>${f(R.manKg)} <small>كجم</small></span></div>
+      <div class="hr-kpi g"><b>اتعبّى</b><span style="font-size:${Object.keys(R.packOut).length>1?14:19}px">${g(R.packOut)}</span></div>
+      <div class="hr-kpi r"><b>نسبة الهالك (تصنيع / تعبئة)</b><span>${R.pctMan===null?'—':R.pctMan+'%'} <small>/</small> ${R.pctPack===null?'—':R.pctPack+'%'}</span></div>
+      <div class="hr-kpi l"><b>أوردرات اتقدمت النهارده</b><span>${ordersToday} <small>من ${R.orders.length}</small></span></div>
+    </div>
+
+    <div class="hr-sec"><h3><i>${n()}</i> الإنتاج (صالة التصنيع)</h3>
+      ${R.man.length?`<table><thead><tr><th>الأوردر</th><th>الصنف</th><th>الكمية</th></tr></thead><tbody>
+        ${R.man.flatMap(r=>(r.products||[]).map((p,i)=>`<tr><td style="font-weight:700">${i===0?esc(r.order||'—'):''}</td><td>${esc(p.name)}</td><td>${f(p.qty)} كجم</td></tr>`)).join('')}</tbody>
+        <tfoot><tr><td colspan="2">الإجمالي</td><td>${f(R.manKg)} كجم</td></tr></tfoot></table>
+        ${R.batches||R.glu||R.sug?`<div class="mg-sub">الحلل والخامات</div><table><thead><tr><th>عدد الحلل</th><th>عسل جلوكوز</th><th>سكر</th><th>متوسط الحلة</th></tr></thead><tbody><tr>
+          <td>${R.batches?f(R.batches):'—'}</td><td>${R.glu?f(R.glu)+' كجم':'—'}</td><td>${R.sug?f(R.sug)+' كجم':'—'}</td>
+          <td>${R.batches&&(R.glu||R.sug)?`${R.glu?f(R.glu/R.batches)+' جلوكوز':''}${R.glu&&R.sug?' + ':''}${R.sug?f(R.sug/R.batches)+' سكر':''} كجم`:'—'}</td></tr></tbody></table>`:''}`
+      :empty('مفيش تقرير صالة تصنيع متسجل لليوم ده')}</div>
+
+    <div class="hr-sec"><h3><i>${n()}</i> التعبئة والتغليف</h3>
+      ${R.pack.length?`<table><thead><tr><th>الأوردر</th><th>الصنف</th><th>استلموا من التصنيع</th><th>عبّوا</th></tr></thead><tbody>
+        ${R.pack.flatMap(r=>(r.products||[]).map((p,i)=>`<tr><td style="font-weight:700">${i===0?esc(r.order||'—'):''}</td><td>${esc(p.name)}</td><td>${f(p.received)} ${esc(hallRecUnit(p))}</td><td>${p.packed?`${f(p.packed)} ${esc(p.packedUnit||'')}`:'—'}</td></tr>`)).join('')}</tbody>
+        <tfoot><tr><td colspan="2">الإجمالي</td><td>${g(R.packRec)}</td><td>${g(R.packOut)}</td></tr></tfoot></table>`
+      :empty('مفيش تقرير صالة تعبئة متسجل لليوم ده')}</div>
+
+    <div class="hr-sec"><h3><i>${n()}</i> الهالك</h3>
+      <div class="hr-grid2">
+        <div><div class="mg-sub">هالك التصنيع: ${f(R.wManKg)} كجم${R.pctMan!==null?` — ${R.pctMan}%`:''}${cmp(R.pctMan,R.avgMan)}</div>${wTable(R.wManT,R.manKg)}</div>
+        <div><div class="mg-sub">هالك التعبئة: ${f(R.wPackKg)} كجم${R.pctPack!==null?` — ${R.pctPack}%`:''}${cmp(R.pctPack,R.avgPack)}</div>${wTable(R.wPackT,R.packRec['كجم']||0)}</div>
+      </div></div>
+
+    <div class="hr-sec"><h3><i>${n()}</i> الأوردرات</h3>
+      ${R.orders.length?`<table><thead><tr><th>الأوردر</th><th>الصنف</th><th>المطلوب</th><th>اتعمل</th><th>الباقي</th><th>النهارده</th><th>النسبة</th></tr></thead><tbody>
+        ${R.orders.map(o=>o.items.map((i,k)=>`<tr><td style="font-weight:800">${k===0?`${esc(o.name)}<div style="font-size:10px;color:#6B698F;font-weight:700">الأوردر كله ${o.pct}%</div>`:''}</td><td>${esc(i.name)}</td><td>${f(i.t)} ${esc(i.unit)}</td><td>${f(i.d)}</td>
+          <td>${i.rem?`<span class="fr-rem">${f(i.rem)}</span>`:'<span class="fr-ok">خلص ✓</span>'}</td><td>${i.today?`<b>${i.today>0?'+':''}${f(i.today)}</b>`:'—'}</td>
+          <td><div class="fr-pb"><div class="hr-bar"><i class="${i.p>=100?'d':''}" style="width:${Math.max(3,Math.min(100,i.p))}%"></i></div><b>${i.p}%</b></div></td></tr>`).join('')).join('')}
+      </tbody></table>`:empty('مفيش أوردرات شغالة ليها كمية مطلوبة')}
+      ${R.closedToday.length?`<div class="mg-sub" style="color:#137A57">✓ اتقفل النهارده: ${R.closedToday.map(esc).join('، ')}</div>`:''}</div>
+
+    <div class="hr-sec"><h3><i>${n()}</i> حركة الخامات</h3>
+      <div class="hr-grid2">
+        <div><div class="mg-sub">⬇ الوارد من الموردين</div>${R.mv.filter(m=>!mvIsOut(m)).length?`<table><thead><tr><th>المورد</th><th>الصنف</th><th>الكمية</th></tr></thead><tbody>${R.mv.filter(m=>!mvIsOut(m)).map(m=>`<tr><td>${esc(m.supplier||'—')}</td><td style="font-weight:700">${esc(m.itemName)}</td><td>${f(m.qty)} ${esc(m.unit||'')}</td></tr>`).join('')}</tbody></table>`:empty('مفيش وارد')}</div>
+        <div><div class="mg-sub">⬆ المنصرف (أذون صرف + صرف مباشر)</div>${R.trLinesOut.length||R.mv.filter(mvIsOut).length?`<table><thead><tr><th>لـ</th><th>الصنف</th><th>الكمية</th></tr></thead><tbody>
+          ${R.trLinesOut.map(l=>`<tr><td>${esc(l.to)}</td><td style="font-weight:700">${esc(l.name)}</td><td>${f(l.qty)} ${esc(l.unit)}</td></tr>`).join('')}
+          ${R.mv.filter(mvIsOut).map(m=>`<tr><td>${esc(m.supplier||'—')}</td><td style="font-weight:700">${esc(m.itemName)}</td><td>${f(m.qty)} ${esc(m.unit||'')}</td></tr>`).join('')}</tbody></table>`:empty('مفيش منصرف')}</div>
+      </div></div>
+
+    <div class="hr-sec"><h3><i>${n()}</i> التنبيهات</h3>
+      <div class="mg-alerts">
+        <div class="mg-alert ${R.low.length?'r':'ok'}"><b>${R.low.length?`⚠ ${R.low.length} صنف تحت حد الأمان${R.low.filter(x=>x.out).length?` (منهم ${R.low.filter(x=>x.out).length} خلص)`:''}`:'✓ كل الأصناف فوق حد الأمان'}</b>
+          ${R.low.slice(0,6).map(x=>`${esc(x.name)} — ${f(x.bal)} ${esc(unitShow(x.unit))} <span style="color:#6B698F">(${esc(whLabel(x.wh))})</span>`).join('<br>')}${R.low.length>6?`<br>... و${R.low.length-6} تاني (التفاصيل في تقرير حد الأمان)`:''}</div>
+        <div class="mg-alert ${R.pendingTr.length?'r':'ok'}"><b>${R.pendingTr.length?`⏳ ${R.pendingTr.length} إذن صرف لسه ماتستلمش`:'✓ كل أذون الصرف اتستلمت'}</b>
+          ${R.pendingTr.slice(0,6).map(t=>`${esc(whLabel(t.fromWarehouse))} ← ${esc(whLabel(t.toWarehouse))} (${fmtDateAr(trDocDate(t))})`).join('<br>')}</div>
+        <div class="mg-alert ${R.pendingShort.length||R.pendingPR.length||R.pendingPur.length?'r':'ok'}"><b>مستني موافقة الإدارة</b>
+          تقارير عجز: ${R.pendingShort.length} · طلبات مشتريات: ${R.pendingPR.length} · مشتريات مستنية اعتماد: ${R.pendingPur.length}</div>
+        <div class="mg-alert ${R.brk.length?'r':'ok'}"><b>${R.brk.length?`🔧 ${R.brk.length} عطل — توقف ${Math.floor(R.brkMin/60)}س ${R.brkMin%60}د`:'✓ مفيش أعطال اتسجلت'}</b>
+          ${R.brk.map(b=>`${esc(b.description||'')}${b.from?` (${esc(b.from)}${b.to?' — '+esc(b.to):''})`:''}`).join('<br>')}</div>
+      </div></div>
+
+    <div class="hr-sign"><div><div class="ln"></div>مدير الإنتاج</div><div><div class="ln"></div>مدير المصنع</div><div><div class="ln"></div>الإدارة</div></div>
+    <div class="hr-foot"><span>التقرير بيطلع لوحده من داتا السيستم — اللي مش متسجل مش هيظهر</span><span>اتطبع: ${new Date().toLocaleString('ar-EG',{dateStyle:'medium',timeStyle:'short'})} — ${esc(userTag())}</span></div>
+  </div>`;
+}
+function renderMgmtDaily(){
+  if(!mgDate) mgDate=todayISO();
+  const html=`
+  <div class="panel" style="padding:14px 18px;margin-bottom:14px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+    <b style="color:var(--navy)">اليوم:</b>
+    <button class="btn btn-sm btn-ghost" id="mgPrev">→ اليوم اللي قبله</button>
+    <input type="date" id="mgDate" value="${mgDate}" max="${todayISO()}" style="width:auto;">
+    <button class="btn btn-sm btn-ghost" id="mgNext" ${mgDate>=todayISO()?'disabled':''}>اليوم اللي بعده ←</button>
+    <button class="btn btn-sm ${mgDate===todayISO()?'btn-primary':'btn-ghost'}" id="mgToday">النهارده</button>
+    <button class="btn btn-gold" id="mgPrint" style="margin-inline-start:auto;">${svgIcon('print','sm')} طباعة التقرير</button>
+  </div>
+  <div class="mg-screen">${mgReportHtml(mgDate)}</div>`;
+  document.getElementById('content').innerHTML=`<div class="content-fade">${html}</div>`;
+  const go=d=>{ mgDate=d>todayISO()?todayISO():d; renderMgmtDaily(); };
+  document.getElementById('mgDate').addEventListener('change',e=>go(e.target.value||todayISO()));
+  document.getElementById('mgPrev').addEventListener('click',()=>go(mgShiftDate(mgDate,-1)));
+  document.getElementById('mgNext').addEventListener('click',()=>go(mgShiftDate(mgDate,1)));
+  document.getElementById('mgToday').addEventListener('click',()=>go(todayISO()));
+  document.getElementById('mgPrint').addEventListener('click',()=>{
+    document.getElementById('printArea').innerHTML=mgReportHtml(mgDate);
+    const img=document.querySelector('#printArea .hr-top img'); const p=()=>setTimeout(()=>window.print(),50);
+    if(img && !img.complete){ img.onload=p; img.onerror=p; } else p();
+  });
+}
+
 function renderContent(){
   tableState = { search:'', filter:'', sortKey:null, sortDir:'desc', fromDate:'', toDate:'' };
   selectedProdGroups.clear();
@@ -6733,6 +6974,7 @@ function renderContent(){
   else if(currentTab==='customerOrders') renderExternalOrdersTab();
   else if(currentTab==='auditLog') renderAuditLogTab();
   else if(currentTab==='stockMoves') renderStockMovesTab();
+  else if(currentTab==='mgmtDaily') renderMgmtDaily();
   else if(currentTab==='hallMan' || currentTab==='hallPack') renderHallTab(HALL_TAB_DEPT[currentTab]);
   else if(currentTab==='wasteMan' || currentTab==='wastePack') renderWasteTab(WASTE_TAB_WH[currentTab]);
   else renderGenericTab(currentTab);
