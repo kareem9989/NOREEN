@@ -805,7 +805,7 @@ input.trc-picked{border-color:var(--ok) !important;}
       </div>
     </div>
     <nav class="nav" id="navList"></nav>
-    <div class="sidebar-foot">نظام إدارة المخازن والإنتاج<br>EgyGulf Foods © 2026<br><span style="color:var(--gold);font-weight:700;">نسخة 01-11 — v38</span></div>
+    <div class="sidebar-foot">نظام إدارة المخازن والإنتاج<br>EgyGulf Foods © 2026<br><span style="color:var(--gold);font-weight:700;">نسخة 03-11 — v41</span></div>
   </aside>
 
   <div class="main">
@@ -887,7 +887,7 @@ const ROLE_READONLY = { whman:['raw'], whpack:['raw'] };
 // فئات مخزن الخامات المسموح يشوفها الدور (لو مش موجود => كل الفئات)
 const ROLE_RAW_CATS = { whpack:['أكياس','عبوات','كراتين','استيكر'] };
 // المخازن اللي كل دور يقدر يحوّل ليها
-const ROLE_DEST = { warehouse:['manufacturing','packaging'], whman:['packaging'], whpack:['finished'], whfin:[] };
+const ROLE_DEST = { warehouse:['manufacturing','packaging'], whman:['packaging'], whpack:[], whfin:[] }; // التعبئة ← الإنتاج التام بقى بإذن إضافة من الإنتاج التام
 const VIEWER_ROLES=['finance','factory']; // مراقب مالي + مدير المصنع: عرض بس + ملاحظات
 function isViewer(){ return !!(currentUser && VIEWER_ROLES.includes(currentUser.role)); }
 function isReadOnlyTab(tabId){ if(isViewer()) return true; return !!(currentUser && ROLE_READONLY[currentUser.role] && ROLE_READONLY[currentUser.role].includes(tabId)); }
@@ -1418,6 +1418,10 @@ async function syncFromServer(){
   const newCairo = [];
   const prevShort = new Set((DB.shortageReports||[]).map(r=>r.id));
   const prevReceivable = new Set((DB.transfers||[]).filter(t=>canReceive(t)).map(t=>t.id));
+  const prevReview = new Set(myReviewList().map(t=>t.id+'|'+((t.reviewLog||[]).length)));
+  const prevIssue = new Set(myIssueList().map(t=>t.id+'|'+((t.reviewLog||[]).length)));
+  const prevAdd = new Set(myAddApprovals().map(t=>t.id));
+  const prevMyAddSt = new Map((DB.transfers||[]).filter(t=>isAddReq(t) && myWarehouse()==='finished').map(t=>[t.id, trStatus(t)]));
   try{
     const results = await Promise.all(DB_KEYS.map(k=>StorageAPI.get(collKey(k))));
     if(saveTimer || isSaving || hasPendingLocalChanges()) return; // المستخدم عمل حاجة أثناء التحميل
@@ -1443,6 +1447,14 @@ async function syncFromServer(){
   const myIncoming = (DB.transfers||[]).filter(t=>canReceive(t) && !prevReceivable.has(t.id));
   const newShort = isAdmin ? (DB.shortageReports||[]).filter(r=>r.status==='pending' && !prevShort.has(r.id)) : [];
   if(newShort.length){ playNotifBeep(); showToast(`⚠ تقرير عجز جديد من ${whLabel(newShort[0].warehouse)}`); }
+  const newReview = myReviewList().filter(t=>!prevReview.has(t.id+'|'+((t.reviewLog||[]).length)));
+  const newIssue = myIssueList().filter(t=>!prevIssue.has(t.id+'|'+((t.reviewLog||[]).length)));
+  const newAdd = myAddApprovals().filter(t=>!prevAdd.has(t.id));
+  if(newAdd.length){ playNotifBeep(); showToast(`➕ وصلك ${newAdd.length===1?'إذن إضافة':newAdd.length+' أذون إضافة'} من الإنتاج التام — راجعيه ووافقي`); }
+  const decided = (DB.transfers||[]).filter(t=>isAddReq(t) && prevMyAddSt.get(t.id)==='request' && trStatus(t)!=='request');
+  if(decided.length){ playNotifBeep(); const d=decided[0]; showToast(trStatus(d)==='received'?'✓ التعبئة وافقت على إذن الإضافة — الأصناف دخلت مخزنك':'✗ التعبئة رفضت إذن الإضافة — شوف السبب'); }
+  if(newReview.length){ playNotifBeep(); showToast(`📦 وصلك ${newReview.length===1?'إذن صرف':newReview.length+' أذون صرف'} من مخزن الخامات — راجعه`); }
+  if(newIssue.length){ playNotifBeep(); showToast(`⚠ ${whLabel(newIssue[0].toWarehouse)} بلّغ عن مشكلة في إذن صرف — راجعه`); }
   if(myIncoming.length){
     playNotifBeep();
     showToast(`📦 وصلك ${myIncoming.length===1?'تحويل جديد':myIncoming.length+' تحويلات جديدة'} — أكد الاستلام`);
@@ -1518,7 +1530,7 @@ const TABS = [
   {id:'whManufacturing', label:'مخزن التصنيع', ic:'production'},
   {id:'whPackaging', label:'مخزن التعبئة والتغليف', ic:'box'},
   {id:'whFinished', label:'مخزن الإنتاج التام', ic:'spark'},
-  {id:'transfers', label:'إذن صرف', ic:'history'},
+  {id:'transfers', label:'إذن الصرف والإضافة', ic:'history'},
   {id:'shortageReports', label:'تقارير العجز', ic:'alert'},
   {id:'whReport', label:'تقرير المخازن', ic:'card'},
   {id:'lowStock', label:'تقرير حد الأمان', ic:'alert'},
@@ -1551,7 +1563,7 @@ const TITLES = {
   observerNotes:['ملاحظات المراقبة','ملاحظات المراقب المالي ومدير المصنع على السيستم'],
   lowStock:['تقرير حد الأمان','الأصناف اللي رصيدها وصل لحد الأمان أو أقل — لكل صنف حد أمان خاص بيه'],
   whReport:['تقرير المخازن','كل مخزن: ضاف كام، صرف كام، اتحوّل منه وليه كام، ورصيده أول وآخر الفترة'],
-  transfers:['إذن صرف','أذون الصرف بين المخازن بدل الورق: من مخزن إلى مخزن'],
+  transfers:['إذن الصرف والإضافة','أذون الصرف بين المخازن، وأذون الإضافة للإنتاج التام (بموافقة التعبئة)'],
   suppliers:['الموردين','بيانات التواصل والأسعار لكل مورد'],
   itemCard:['كارتة الصنف','رصيد افتتاحي، إضافة، صرف، ورصيد نهائي لأي صنف في أي مخزن'],
   customerOrders:['أوردرات العملاء','استورد ملف JSON من نظام إنشاء الأوردرات عشان تشوفهم هنا'],
@@ -1585,7 +1597,7 @@ function renderNav(){
     else if(t.id==='whManufacturing') count = DB.whManufacturing.length;
     else if(t.id==='whPackaging') count = DB.whPackaging.length;
     else if(t.id==='whFinished') count = DB.whFinished.length;
-    else if(t.id==='transfers') count = pendingIncomingCount() || '';
+    else if(t.id==='transfers') count = (pendingIncomingCount() + myReviewList().length + myIssueList().length + myAddApprovals().length) || '';
     else if(t.id==='suppliers') count = DB.suppliers.length;
     else if(t.id==='stockMoves') count = (DB.stockMoves||[]).length;
     else if(t.id==='itemCard') count = DB.itemCard.length;
@@ -2319,6 +2331,11 @@ function renderGenericTab(tabId){
 
   let html = `
   ${tabId==='production' ? renderProductionSummary() : ''}
+  ${(()=>{ const w = TABID_TO_WHID[tabId]; if(!w) return ''; const r = myReviewList().filter(t=>t.toWarehouse===w).length; const is = myIssueList().filter(t=>t.fromWarehouse===w).length;
+      const ad = w==='packaging' ? myAddApprovals().length : 0;
+      return (ad? `<div class="panel" style="padding:14px 18px;border-color:var(--warn);background:var(--warn-bg);margin-bottom:14px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;">${svgIcon('alert')}<div style="flex:1"><strong>فيه ${ad} إذن إضافة من الإنتاج التام مستني موافقتك.</strong></div><button class="btn btn-sm btn-primary" onclick="setTab('transfers')">راجعي</button></div>`:'')
+        + (r? `<div class="panel" style="padding:14px 18px;border-color:var(--warn);background:var(--warn-bg);margin-bottom:14px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;">${svgIcon('alert')}<div style="flex:1"><strong>وصلك ${r} إذن صرف من الخامات محتاج مراجعة.</strong></div><button class="btn btn-sm btn-primary" onclick="setTab('transfers')">راجع</button></div>`:'')
+        + (is? `<div class="panel" style="padding:14px 18px;border-color:var(--danger);background:#FDE7EA;margin-bottom:14px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;">${svgIcon('alert')}<div style="flex:1"><strong style="color:var(--danger)">فيه ${is} إذن صرف اتبلّغ فيه عن مشكلة.</strong></div><button class="btn btn-sm btn-primary" onclick="setTab('transfers')">شوف المشكلة</button></div>`:''); })()}
   ${(()=>{ const w = TABID_TO_WHID[tabId]; if(!w) return ''; const n = DB.transfers.filter(t=>t.toWarehouse===w && canReceive(t)).length;
       return n? `<div class="panel" style="padding:14px 18px;border-color:var(--warn);background:var(--warn-bg);margin-bottom:14px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;">${svgIcon('alert')}<div style="flex:1"><strong>فيه ${n} تحويل جاي لمخزنك مستني تأكيد الاستلام.</strong></div><button class="btn btn-sm btn-primary" onclick="setTab('transfers')">راجع واستلم</button></div>` : ''; })()}
   ${(()=>{ if(tabId!=='raw' || !canDecidePurchase()) return ''; const n=(DB.purchases||[]).filter(x=>purStatus(x)==='pending').length;
@@ -4010,7 +4027,7 @@ function canReceive(t){ return trStatus(t)==='pending' && (isAllWhUser() || myWa
 function canCancelSend(t){ return trStatus(t)==='pending' && (isAllWhUser() || myWarehouse()===t.fromWarehouse); }
 function canEditDraft(t){ return trStatus(t)==='draft' && (isAllWhUser() || myWarehouse()===t.fromWarehouse); }
 function myDestinations(fromWh){
-  if(isAllWhUser()) return WH_DEFS.filter(w=>w.id!=='raw' && w.id!==fromWh).map(w=>w.id);
+  if(isAllWhUser()) return WH_DEFS.filter(w=>w.id!=='raw' && w.id!==fromWh && !(fromWh==='packaging' && w.id==='finished')).map(w=>w.id);
   return (currentUser && ROLE_DEST[currentUser.role]) || [];
 }
 function visibleTransfers(){
@@ -4027,6 +4044,7 @@ const TR_STATUS = {
   pending:{label:'في الطريق — مستني الاستلام', cls:'pill-warn'},
   received:{label:'تم الاستلام ✓', cls:'pill-ok'},
   rejected:{label:'مرفوض — رجع للمرسل', cls:'pill-danger'},
+  request:{label:'إذن إضافة — مستني موافقة التعبئة', cls:'pill-warn'},
 };
 
 /* تابات إذن الصرف: الكل / صرف كل مخزن لوحده + فلتر بالفترة وملخص اللي اتصرف */
@@ -4121,13 +4139,16 @@ function renderTransfersTab(){
   const canSend = isAllWhUser() || (myDestinations(myWarehouse()).length>0);
   let html = `
   ${tabsHtml}
+  ${(()=>{ const a=myAddApprovals().length; return a?`<div class="panel" style="padding:14px 18px;border-color:var(--warn);background:var(--warn-bg);margin-bottom:14px;display:flex;align-items:center;gap:10px;">${svgIcon('alert')}<div><strong>فيه ${a} إذن إضافة من الإنتاج التام مستني موافقتك.</strong> راجعي الأصناف والكميات ودوسي "✓ موافقة" أو "✗ رفض".</div></div>`:''; })()}
+  ${(()=>{ const r=myReviewList().length, is=myIssueList().length; return (r?`<div class="panel" style="padding:14px 18px;border-color:var(--warn);background:var(--warn-bg);margin-bottom:14px;display:flex;align-items:center;gap:10px;">${svgIcon('alert')}<div><strong>وصلك ${r} إذن صرف من مخزن الخامات محتاج مراجعتك.</strong> راجع الكميات، ودوس "✓ راجعته — تمام" أو "⚠ فيه مشكلة".</div></div>`:'')
+     + (is?`<div class="panel" style="padding:14px 18px;border-color:var(--danger);background:#FDE7EA;margin-bottom:14px;display:flex;align-items:center;gap:10px;">${svgIcon('alert')}<div><strong style="color:var(--danger)">فيه ${is} إذن صرف اتبلّغ فيه عن مشكلة.</strong> راجع المشكلة، صلّحها، ودوس "اتصلح — ابعته للمراجعة".</div></div>`:''); })()}
   ${incoming? `<div class="panel" style="padding:14px 18px;border-color:var(--warn);background:var(--warn-bg);margin-bottom:14px;display:flex;align-items:center;gap:10px;">
     ${svgIcon('alert')}<div><strong>فيه ${incoming} تحويل مستني تأكيد استلامك.</strong> راجع الكمية اللي وصلت فعلاً واضغط "تأكيد الاستلام".</div></div>` : ''}
   ${summary}
   <div class="panel">
     <div class="panel-head">
-      <h2>${trTab==='all'?'أذون الصرف':esc(TR_TABS.find(x=>x.id===trTab).label)} <span class="muted" style="font-weight:600;font-size:12.5px">(${list.length})</span></h2>
-      <div class="toolbar">${canSend? `<button class="btn btn-gold" id="addTransferBtn">+ إذن صرف جديد</button>`:''}</div>
+      <h2>${trTab==='all'?'أذون الصرف والإضافة':esc(TR_TABS.find(x=>x.id===trTab).label)} <span class="muted" style="font-weight:600;font-size:12.5px">(${list.length})</span></h2>
+      <div class="toolbar">${canMakeAddReq()? `<button class="btn ${canSend?'btn-ghost':'btn-gold'}" id="addReqBtn">➕ إذن إضافة جديد</button>`:''}${canSend? `<button class="btn btn-gold" id="addTransferBtn">+ إذن صرف جديد</button>`:''}</div>
     </div>
     <div class="panel-body">
       ${list.length? `
@@ -4137,7 +4158,7 @@ function renderTransfersTab(){
         ${list.map(t=>{
           const st = TR_STATUS[trStatus(t)];
           const lines = trLines(t);
-          const itemLabel = lines.map(ln=> ln.fromItemName===ln.toItemName||!ln.toItemName ? esc(ln.fromItemName) : `${esc(ln.fromItemName)} ← ${esc(ln.toItemName)}`).join('<br>');
+          const itemLabel = lines.map(ln=> (ln.fromItemName===ln.toItemName||!ln.toItemName ? esc(ln.fromItemName) : `${esc(ln.fromItemName)} ← ${esc(ln.toItemName)}`) + (ln.order?` <span class="muted" style="font-size:11px">(${esc(ln.order)})</span>`:'')).join('<br>');
           const sentQty = lines.map(ln=> fmtNum(ln.fromQty)+trUnitLabel(ln)).join('<br>');
           const recQty = trStatus(t)==='received' ? lines.map(ln=>{
             const r = Number(ln.toQty), s2 = Number(ln.fromQty);
@@ -4156,23 +4177,39 @@ function renderTransfersTab(){
             if(!isAdmin) actions.push(`<button class="btn btn-sm btn-ghost" data-act="adminedit" data-id="${t.id}">تعديل</button>`);
             actions.push(`<button class="btn btn-sm btn-ghost" data-act="cancel" data-id="${t.id}">إلغاء الإرسال</button>`);
           }
+          if(canApproveAdd(t)){
+            actions.unshift(`<button class="btn btn-sm btn-ghost" data-act="adrej" data-id="${t.id}" style="border-color:var(--danger);color:var(--danger)">✗ رفض</button>`);
+            actions.unshift(`<button class="btn btn-sm btn-primary" data-act="adok" data-id="${t.id}">✓ موافقة</button>`);
+          }
+          if(canCancelAdd(t)){
+            actions.push(`<button class="btn btn-sm btn-ghost" data-act="adedit" data-id="${t.id}">تعديل</button>`);
+            actions.push(`<button class="icon-btn danger" data-act="adcancel" data-id="${t.id}" title="إلغاء الإذن">${svgIcon('trash','sm')}</button>`);
+          }
+          if(canReviewTr(t)){
+            actions.unshift(`<button class="btn btn-sm btn-ghost" data-act="rvissue" data-id="${t.id}" style="border-color:var(--danger);color:var(--danger)">⚠ فيه مشكلة</button>`);
+            actions.unshift(`<button class="btn btn-sm btn-primary" data-act="rvok" data-id="${t.id}">✓ راجعته — تمام</button>`);
+          }
+          if(canResolveTr(t)){
+            if(!isAdmin) actions.unshift(`<button class="btn btn-sm btn-ghost" data-act="adminedit" data-id="${t.id}">تعديل</button>`);
+            actions.unshift(`<button class="btn btn-sm btn-primary" data-act="rvfix" data-id="${t.id}">اتصلح — ابعته للمراجعة</button>`);
+          }
           const np=(t.photos||[]).length;
           if(canEditTrDate(t) && trStatus(t)!=='draft') actions.push(`<button class="btn btn-sm btn-ghost" data-act="trdate" data-id="${t.id}" title="تعديل التواريخ">📅 التواريخ</button>`);
           if(np || canAttachTrPhoto(t)) actions.unshift(`<button class="btn btn-sm btn-ghost" data-act="photos" data-id="${t.id}" title="صور إذن الصرف">📷 ${np||'+'}</button>`);
-          if(isAdmin && trStatus(t)!=='draft') actions.push(`<button class="btn btn-sm btn-ghost" data-act="adminedit" data-id="${t.id}">تعديل</button>`);
-          if(isAdmin && trStatus(t)!=='draft') actions.push(`<button class="icon-btn danger" data-act="delete" data-id="${t.id}" title="حذف">${svgIcon('trash','sm')}</button>`);
+          if(isAdmin && trStatus(t)!=='draft' && !isAddReq(t)) actions.push(`<button class="btn btn-sm btn-ghost" data-act="adminedit" data-id="${t.id}">تعديل</button>`);
+          if(isAdmin && trStatus(t)!=='draft' && trStatus(t)!=='request') actions.push(`<button class="icon-btn danger" data-act="delete" data-id="${t.id}" title="حذف">${svgIcon('trash','sm')}</button>`);
           return `
           <tr data-id="${t.id}">
             <td><div style="font-weight:800">${fmtDateAr(trDocDate(t))}</div>
               <div class="muted" style="font-size:11px">اتسجل: ${t.sentAt? fmtDateTimeAr(t.sentAt) : (t.draftAt? fmtDateTimeAr(t.draftAt)+' (مسودة)' : fmtDateAr(t.date))}</div>
               ${(t.dateEdits||[]).map(e=>`<div style="font-size:11px;color:var(--warn)">${e.kind==='reg'?`اتعدل تاريخ التسجيل من ${fmtDateTimeAr(e.from)} لـ ${fmtDateTimeAr(e.to)}`:`اتعدل تاريخ الإذن من ${fmtDateAr(e.from)} لـ ${fmtDateAr(e.to)}`} — يوم ${fmtDateTimeAr(e.at)} (${esc(byName(e.by))})</div>`).join('')}
               ${t.editedAt?`<div style="font-size:11px;color:var(--warn)">اتعدل: ${fmtDateTimeAr(t.editedAt)}</div>`:''}</td>
-            <td><span class="pill pill-navy">${esc(whLabel(t.fromWarehouse))}</span></td>
+            <td>${isAddReq(t)?'<span class="pill pill-ok" style="font-size:11px;display:inline-block;margin-bottom:4px">➕ إذن إضافة</span><br>':''}<span class="pill pill-navy">${esc(whLabel(t.fromWarehouse))}</span></td>
             <td><span class="pill pill-navy">${esc(whLabel(t.toWarehouse))}</span></td>
             <td style="font-weight:700">${itemLabel}${t.notes?`<div class="muted" style="font-size:11.5px;font-weight:500;">${esc(t.notes)}</div>`:''}</td>
             <td class="num">${sentQty}</td>
             <td class="num">${recQty}</td>
-            <td><span class="pill ${st.cls}">${st.label}</span>${t.receiveNotes?`<div class="muted" style="font-size:11px;margin-top:3px;">${esc(t.receiveNotes)}</div>`:''}</td>
+            <td><span class="pill ${st.cls}">${st.label}</span>${t.receiveNotes?`<div class="muted" style="font-size:11px;margin-top:3px;">${esc(t.receiveNotes)}</div>`:''}${trReviewBadge(t)}</td>
             <td style="font-size:12px;">${t.sentBy?`أرسل: ${esc(t.sentBy)}`:'—'}${t.editedBy?`<br><span style="color:var(--warn)">عدّله: ${esc(t.editedBy)}</span>`:''}${t.receivedBy?`<br>${t.autoReceived?'✓':(trStatus(t)==='rejected'?'رفض:':'استلم:')} ${esc(t.receivedBy)}${t.receivedAt?` <span class="muted">(${fmtDateTimeAr(t.receivedAt)})</span>`:''}`:''}</td>
             <td><div class="btn-icon-row">${actions.join('')}</div></td>
           </tr>`;
@@ -4194,6 +4231,20 @@ function renderTransfersTab(){
   const sx=document.getElementById('trSumExport');
   if(sx) sx.addEventListener('click', ()=>exportTrSummary(filtered));
   document.querySelectorAll('[data-act="editdraft"]').forEach(b=>b.addEventListener('click', ()=>openTransferModal(null, b.dataset.id)));
+  document.querySelectorAll('[data-act="adok"]').forEach(b=>b.addEventListener('click', ()=>openAddDecision(b.dataset.id,true)));
+  document.querySelectorAll('[data-act="adrej"]').forEach(b=>b.addEventListener('click', ()=>openAddDecision(b.dataset.id,false)));
+  document.querySelectorAll('[data-act="adedit"]').forEach(b=>b.addEventListener('click', ()=>openAddReqModal(b.dataset.id)));
+  document.querySelectorAll('[data-act="adcancel"]').forEach(b=>b.addEventListener('click', ()=>{
+    openConfirmModal('تلغي إذن الإضافة ده؟', async ()=>{
+      const t=DB.transfers.find(x=>x.id===b.dataset.id); if(!t||!canCancelAdd(t)){ showToast('الإذن ده اتعامل معاه بالفعل'); renderTransfersTab(); return; }
+      DB.transfers=DB.transfers.filter(x=>x.id!==t.id); logAction('ألغى إذن إضافة للإنتاج التام');
+      await persist(); renderTransfersTab(); renderNav(); showToast('اتلغى');
+    });
+  }));
+  const arB=document.getElementById('addReqBtn'); if(arB) arB.addEventListener('click', ()=>openAddReqModal());
+  document.querySelectorAll('[data-act="rvok"]').forEach(b=>b.addEventListener('click', ()=>openTrReviewModal(b.dataset.id,'ok')));
+  document.querySelectorAll('[data-act="rvissue"]').forEach(b=>b.addEventListener('click', ()=>openTrReviewModal(b.dataset.id,'issue')));
+  document.querySelectorAll('[data-act="rvfix"]').forEach(b=>b.addEventListener('click', ()=>openTrReviewModal(b.dataset.id,'fix')));
   document.querySelectorAll('[data-act="photos"]').forEach(b=>b.addEventListener('click', ()=>openTrPhotos(b.dataset.id)));
   document.querySelectorAll('[data-act="trdate"]').forEach(b=>b.addEventListener('click', ()=>openTrDateEdit(b.dataset.id)));
   document.querySelectorAll('[data-act="senddraft"]').forEach(b=>b.addEventListener('click', ()=>{
@@ -4288,11 +4339,198 @@ function applyTransferEffects(t){
 }
 
 // المرسل يقدر يعدّل تحويله طول ما المستلم لسه ماأكدش الاستلام
+/* ===== إذن إضافة: الإنتاج التام بيطلب إضافة أصناف من التعبئة، والتعبئة بتوافق ===== */
+function isAddReq(t){ return t && t.kind==='add'; }
+function canMakeAddReq(){ return !isViewer() && (isAllWhUser() || myWarehouse()==='finished'); }
+function canApproveAdd(t){ return isAddReq(t) && trStatus(t)==='request' && !isViewer() && (myWarehouse()==='packaging' || isAllWhUser()); }
+function canCancelAdd(t){ return isAddReq(t) && trStatus(t)==='request' && !isViewer() && (myWarehouse()==='finished' || isAllWhUser()); }
+function myAddApprovals(){ return (DB.transfers||[]).filter(t=>isAddReq(t) && trStatus(t)==='request' && !isViewer() && myWarehouse()==='packaging'); }
+function openAddReqModal(editId){
+  if(!canMakeAddReq()) return;
+  const t = editId ? DB.transfers.find(x=>x.id===editId) : null;
+  const names=[...new Set([...(DB.whPackaging||[]).map(i=>i.name), ...(DB.whFinished||[]).map(i=>i.name)])];
+  const orders=finOrderNames().filter(n=>!finOrderClosed(n));
+  document.getElementById('modalRoot').innerHTML=`
+  <div class="modal-overlay" id="overlay"><div class="modal" style="max-width:760px;">
+    <div class="modal-head"><h3>${t?'تعديل إذن إضافة':'إذن إضافة جديد'} — من التعبئة للإنتاج التام</h3><button class="modal-close" id="closeX">✕</button></div>
+    <div class="modal-body">
+      <datalist id="arNames">${names.map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
+      <div class="field"><label>📅 التاريخ</label><input type="date" id="ar_date" value="${t?esc(t.docDate||todayISO()):todayISO()}" max="${todayISO()}"></div>
+      <div class="field"><label>الأصناف اللي عايز تضيفها للإنتاج التام *</label><div id="arRows" style="display:flex;flex-direction:column;gap:8px;"></div>
+        <button type="button" class="btn btn-ghost btn-sm" id="arAdd" style="margin-top:8px;">+ صنف تاني</button></div>
+      <div class="field"><label>ملاحظات</label><input type="text" id="ar_notes" value="${t?esc(t.notes||''):''}"></div>
+      <div class="muted" style="font-size:12px;">الإذن هيروح لأمينة مخزن التعبئة والتغليف توافق عليه. أول ما توافق، الكميات بتتخصم من التعبئة وتتضاف للإنتاج التام تحت الأوردر اللي اخترته.</div>
+    </div>
+    <div class="modal-foot"><button class="btn btn-ghost" id="cancelBtn">إلغاء</button><button class="btn btn-primary" id="saveBtn">${t?'حفظ التعديل':'ابعت للتعبئة توافق'}</button></div>
+  </div></div>`;
+  const ov=document.getElementById('overlay'); ov.addEventListener('click',e=>{ if(e.target===ov) closeModal(); });
+  document.getElementById('closeX').addEventListener('click',closeModal); document.getElementById('cancelBtn').addEventListener('click',closeModal);
+  const wrap=document.getElementById('arRows');
+  function addRow(v){
+    v=v||{}; const d=document.createElement('div'); d.className='ar-row'; const first=!wrap.children.length;
+    d.style.cssText='display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;';
+    d.innerHTML=`<div class="field" style="flex:2;margin:0;min-width:170px;"><label>${first?'الصنف':''}</label><input type="text" class="ar_name" list="arNames" placeholder="اسم الصنف" value="${esc(v.fromItemName||'')}"></div>
+      <div class="field" style="flex:.9;margin:0;min-width:90px;"><label>${first?'الكمية':''}</label><input type="number" step="0.01" min="0" class="ar_qty" placeholder="0" value="${v.fromQty??''}"></div>
+      <div class="field" style="flex:1;margin:0;min-width:105px;"><label>${first?'الوحدة':''}</label>${unitSelectHtml(null, v.unit||'كرتونة', 'ar_unit')}</div>
+      <div class="field" style="flex:1.3;margin:0;min-width:140px;"><label>${first?'الأوردر':''}</label><select class="ar_order"><option value="">— بدون أوردر —</option>${orders.map(o=>`<option value="${esc(o)}" ${v.order===o?'selected':''}>${esc(o)}</option>`).join('')}</select></div>
+      <button type="button" class="icon-btn danger" title="حذف">${svgIcon('trash','sm')}</button>
+      <div class="muted ar_hint" style="font-size:11px;flex-basis:100%;margin-top:-4px;"></div>`;
+    wrap.appendChild(d);
+    d.querySelector('.icon-btn').onclick=()=>{ if(wrap.children.length>1) d.remove(); else showToast('لازم صنف واحد على الأقل'); };
+    const upd=()=>{ const n=d.querySelector('.ar_name').value.trim(), u=d.querySelector('.ar_unit').value;
+      const ms=n?(DB.whPackaging||[]).filter(i=>i.name.trim()===n):[];
+      if(ms.length===1 && unitIsClear(ms[0].unit) && !d.dataset.touched){ d.querySelector('.ar_unit').value=ms[0].unit; }
+      const it=n?whFind(DB.whPackaging||[], n, d.querySelector('.ar_unit').value):null;
+      d.querySelector('.ar_hint').textContent = n ? (it?`رصيده في مخزن التعبئة: ${fmtNum(it.balance)} ${unitShow(it.unit)}`:'مش متسجل في مخزن التعبئة بالاسم والوحدة دي — هيتضاف للإنتاج التام من غير خصم من التعبئة') : ''; };
+    d.querySelector('.ar_name').addEventListener('input',upd); d.querySelector('.ar_unit').addEventListener('change',()=>{ d.dataset.touched='1'; upd(); }); upd();
+  }
+  (t?trLines(t):[{}]).forEach(addRow);
+  document.getElementById('arAdd').addEventListener('click',()=>addRow());
+  document.getElementById('saveBtn').addEventListener('click',async ()=>{
+    const rows=[...wrap.querySelectorAll('.ar-row')].map(d=>({fromItemName:d.querySelector('.ar_name').value.trim(), fromQty:Number(d.querySelector('.ar_qty').value), unit:d.querySelector('.ar_unit').value, order:d.querySelector('.ar_order').value})).filter(r=>r.fromItemName||r.fromQty);
+    if(!rows.length){ showToast('اكتب صنف وكمية'); return; }
+    for(const r of rows){
+      if(!r.fromItemName){ showToast('فيه صف من غير اسم صنف'); return; }
+      if(!(r.fromQty>0)){ showToast(`اكتب الكمية لـ "${r.fromItemName}"`); return; }
+      if(!r.unit){ showToast(`اختار الوحدة لـ "${r.fromItemName}"`); return; }
+    }
+    const date=document.getElementById('ar_date').value||todayISO(), notes=document.getElementById('ar_notes').value.trim();
+    if(t){
+      if(!canCancelAdd(t)){ closeModal(); showToast('الإذن ده اتعامل معاه بالفعل'); renderTransfersTab(); return; }
+      Object.assign(t,{lines:rows, docDate:date, date, notes, editedBy:userTag(), editedAt:new Date().toISOString()});
+      logAction(`عدّل إذن إضافة للإنتاج التام`);
+    } else {
+      DB.transfers.unshift({id:uid(), kind:'add', fromWarehouse:'packaging', toWarehouse:'finished', status:'request', lines:rows, docDate:date, date, notes, sentBy:userTag(), sentAt:new Date().toISOString()});
+      logAction(`عمل إذن إضافة للإنتاج التام: ${rows.map(r=>`${fmtNum(r.fromQty)} ${r.unit} ${r.fromItemName}${r.order?' ('+r.order+')':''}`).join('، ')}`);
+    }
+    await persist(); closeModal(); renderTransfersTab(); renderNav();
+    showToast(t?'اتحفظ التعديل':'اتبعت لأمينة التعبئة توافق عليه');
+  });
+}
+function approveAddReq(t){
+  const pk=DB.whPackaging, fin=DB.whFinished;
+  // تأكد من الرصيد في التعبئة
+  const need={};
+  trLines(t).forEach(l=>{ const it=whFind(pk, l.fromItemName, l.unit); if(it){ need[it.id]=(need[it.id]||0)+Number(l.fromQty); } });
+  for(const id in need){ const it=pk.find(i=>i.id===id); if(need[id]>Number(it.balance)) return `كمية "${it.name}" أكبر من رصيده في مخزن التعبئة (${fmtNum(it.balance)})`; }
+  const date=todayISO(), ts=new Date().toISOString();
+  t.lines=trLines(t).map(l=>{
+    const q=Number(l.fromQty);
+    const src=whFind(pk, l.fromItemName, l.unit);
+    if(src){ src.balance=Math.round((Number(src.balance)-q)*100)/100; src.history=src.history||[]; src.history.push({date, ts, type:'صرف', qty:q, notes:`إذن إضافة للإنتاج التام${l.order?' — أوردر '+l.order:''}`, refId:t.id, by:userTag()}); }
+    let dst=fin.find(i=>i.name.trim()===l.fromItemName.trim() && sameUnit(i.unit,l.unit) && (i.country||'').trim()===(l.order||''));
+    if(!dst){ dst={id:uid(), name:l.fromItemName, unit:l.unit, country:l.order||'', balance:0, history:[]}; fin.unshift(dst); }
+    dst.balance=Math.round((Number(dst.balance)+q)*100)/100; dst.history=dst.history||[];
+    dst.history.push({date, ts, type:'اضافه', qty:q, notes:`إذن إضافة من التعبئة${l.order?' — أوردر '+l.order:''} (وافقت عليه: ${userTag()})`, refId:t.id, by:userTag()});
+    return {...l, fromItemId: src?src.id:null, toItemId:dst.id, toItemName:dst.name, toQty:q};
+  });
+  t.status='received'; t.receivedBy=userTag(); t.receivedAt=ts; t.approvedBy=userTag();
+  logAction(`وافقت على إذن إضافة للإنتاج التام: ${t.lines.map(l=>`${fmtNum(l.fromQty)} ${l.unit} ${l.fromItemName}`).join('، ')}`);
+  return null;
+}
+function openAddDecision(id, approve){
+  const t=DB.transfers.find(x=>x.id===id); if(!t||!canApproveAdd(t)) return;
+  const lines=trLines(t);
+  document.getElementById('modalRoot').innerHTML=`
+  <div class="modal-overlay" id="overlay"><div class="modal" style="max-width:640px;">
+    <div class="modal-head"><h3>${approve?'✓ موافقة على إذن الإضافة':'✗ رفض إذن الإضافة'}</h3><button class="modal-close" id="closeX">✕</button></div>
+    <div class="modal-body">
+      <div class="muted" style="font-size:12.5px;margin-bottom:10px;">من ${esc(t.sentBy||'—')} · ${fmtDateAr(trDocDate(t))}${t.notes?' · '+esc(t.notes):''}</div>
+      <div class="table-wrap"><table><thead><tr><th>الصنف</th><th>الكمية</th><th>الأوردر</th><th>رصيده في التعبئة</th></tr></thead><tbody>
+        ${lines.map(l=>{ const it=whFind(DB.whPackaging||[], l.fromItemName, l.unit); return `<tr><td style="font-weight:700">${esc(l.fromItemName)}</td><td class="num">${fmtNum(l.fromQty)} ${esc(l.unit||'')}</td><td>${esc(l.order||'—')}</td>
+          <td class="num">${it?`${fmtNum(it.balance)} ${esc(unitShow(it.unit))}${Number(l.fromQty)>Number(it.balance)?' <span style="color:var(--danger)">(مش كفاية)</span>':''}`:'<span class="muted">مش متسجل — هيتضاف من غير خصم</span>'}</td></tr>`; }).join('')}
+      </tbody></table></div>
+      ${approve?'':`<div class="field" style="margin-top:10px;"><label>سبب الرفض *</label><input type="text" id="ad_reason" placeholder="مثال: الكمية مش مظبوطة / الصنف لسه ماتعبّاش"></div>`}
+      <div class="muted" style="font-size:12px;margin-top:8px;">${approve?'لما توافقي، الكميات هتتخصم من مخزن التعبئة وتتضاف للإنتاج التام.':'الإذن هيرجع لأمين الإنتاج التام بالسبب.'}</div>
+    </div>
+    <div class="modal-foot"><button class="btn btn-ghost" id="cancelBtn">إلغاء</button><button class="btn btn-primary" id="saveBtn" ${approve?'':'style="background:var(--danger);color:#fff"'}>${approve?'✓ موافقة':'✗ رفض'}</button></div>
+  </div></div>`;
+  const ov=document.getElementById('overlay'); ov.addEventListener('click',e=>{ if(e.target===ov) closeModal(); });
+  document.getElementById('closeX').addEventListener('click',closeModal); document.getElementById('cancelBtn').addEventListener('click',closeModal);
+  document.getElementById('saveBtn').addEventListener('click',async ()=>{
+    const cur=DB.transfers.find(x=>x.id===id);
+    if(!cur||!canApproveAdd(cur)){ closeModal(); showToast('الإذن ده اتعامل معاه بالفعل'); renderTransfersTab(); return; }
+    if(approve){ const err=approveAddReq(cur); if(err){ showToast(err); return; } }
+    else {
+      const reason=document.getElementById('ad_reason').value.trim(); if(!reason){ showToast('اكتبي سبب الرفض'); return; }
+      cur.status='rejected'; cur.receivedBy=userTag(); cur.receivedAt=new Date().toISOString(); cur.receiveNotes='سبب الرفض: '+reason;
+      logAction(`رفضت إذن إضافة للإنتاج التام: ${reason}`);
+    }
+    await persist(); closeModal(); renderTransfersTab(); renderNav();
+    showToast(approve?'✓ اتوافق — الكميات اتنقلت للإنتاج التام':'اترفض ورجع لأمين الإنتاج التام');
+  });
+}
+/* ===== مراجعة أذون الخامات اللي بتتستلم تلقائي ===== */
+function trReviewSt(t){ return (t.reviewRequired && trStatus(t)==='received') ? ((t.review&&t.review.status)||'pending') : null; }
+function canReviewTr(t){ return trReviewSt(t)==='pending' && !isViewer() && (myWarehouse()===t.toWarehouse || isAllWhUser()); }
+function canResolveTr(t){ return trReviewSt(t)==='issue' && !isViewer() && (myWarehouse()===t.fromWarehouse || isAllWhUser()); }
+function myReviewList(){ return (DB.transfers||[]).filter(t=>trReviewSt(t)==='pending' && !isViewer() && myWarehouse()===t.toWarehouse); }
+function myIssueList(){ return (DB.transfers||[]).filter(t=>canResolveTr(t)); }
+function trReviewBadge(t){
+  const st=trReviewSt(t); if(!st) return '';
+  const last=(t.reviewLog||[]).slice(-1)[0];
+  if(st==='ok') return `<div style="margin-top:4px"><span class="pill pill-ok" style="font-size:11px">✓ اتراجع</span> <span class="muted" style="font-size:11px">${esc(t.review.by||'')}</span></div>`;
+  if(st==='issue') return `<div style="margin-top:4px"><span class="pill pill-danger" style="font-size:11px">⚠ فيه مشكلة</span><div style="font-size:11px;color:var(--danger);margin-top:3px;font-weight:700">${esc(t.review.text||'')}</div>
+    ${(t.review.lines||[]).filter(l=>l.actual!==null&&l.actual!==undefined&&l.actual!=='').map(l=>`<div style="font-size:11px">${esc(l.name)}: اتبعت ${fmtNum(l.sent)} — وصل ${fmtNum(l.actual)}</div>`).join('')}
+    <div class="muted" style="font-size:11px">${esc(t.review.by||'')} — ${t.review.at?fmtDateTimeAr(t.review.at):''}</div></div>`;
+  return `<div style="margin-top:4px"><span class="pill pill-warn" style="font-size:11px">⏳ مستني مراجعة ${esc(whLabel(t.toWarehouse))}</span>${last&&last.kind==='fixed'?`<div style="font-size:11px;color:var(--ok);margin-top:3px">اتصلح: ${esc(last.note||'')}</div>`:''}</div>`;
+}
+function openTrReviewModal(id, mode){
+  const t=DB.transfers.find(x=>x.id===id); if(!t) return;
+  const lines=trLines(t);
+  const issue = mode==='issue', fix = mode==='fix';
+  document.getElementById('modalRoot').innerHTML=`
+  <div class="modal-overlay" id="overlay"><div class="modal" style="max-width:600px;">
+    <div class="modal-head"><h3>${issue?'⚠ فيه مشكلة في الإذن':(fix?'اتصلح — ابعته للمراجعة تاني':'مراجعة الإذن')}</h3><button class="modal-close" id="closeX">✕</button></div>
+    <div class="modal-body">
+      <div class="muted" style="font-size:12.5px;margin-bottom:10px;">${esc(whLabel(t.fromWarehouse))} ← ${esc(whLabel(t.toWarehouse))} · ${fmtDateAr(trDocDate(t))} · أرسله ${esc(t.sentBy||'—')}</div>
+      ${fix?`<div class="panel" style="padding:10px 14px;background:var(--danger-bg,#FDE7EA);border-color:#F5C2CB;margin-bottom:10px;font-size:12.5px;"><b>المشكلة:</b> ${esc((t.review&&t.review.text)||'')}</div>`:''}
+      <div class="table-wrap"><table><thead><tr><th>الصنف</th><th>اتبعت</th>${issue?'<th>وصل فعلًا (لو مختلف)</th>':''}</tr></thead><tbody>
+        ${lines.map((l,i)=>`<tr><td style="font-weight:700">${esc(l.fromItemName)}</td><td class="num">${fmtNum(l.fromQty)} ${esc(l.unit||'')}</td>${issue?`<td><input type="number" step="0.01" min="0" data-rva="${i}" placeholder="سيبها فاضية لو تمام" style="width:150px"></td>`:''}</tr>`).join('')}
+      </tbody></table></div>
+      <div class="field" style="margin-top:10px;"><label>${issue?'إيه المشكلة؟ *':(fix?'اتصلح إزاي؟ *':'ملاحظة (اختياري)')}</label>
+        <input type="text" id="rv_text" placeholder="${issue?'مثال: السكر وصل 480 مش 500 / الصنف غلط':(fix?'مثال: اتعدلت الكمية لـ 480 / اتبعت إذن تاني بالناقص':'')}"></div>
+      ${fix?`<div class="muted" style="font-size:12px;">لو الكمية محتاجة تتعدل، عدّلها الأول من زرار "تعديل" في الإذن، وبعدين ابعته للمراجعة تاني من هنا.</div>`:''}
+      ${issue?`<div class="muted" style="font-size:12px;">المشكلة هتوصل لأمين مخزن الخامات والأدمن يراجعوها، وبعد ما تتصلح هيرجعلك الإذن تراجعه تاني.</div>`:''}
+    </div>
+    <div class="modal-foot"><button class="btn btn-ghost" id="cancelBtn">إلغاء</button><button class="btn ${issue?'btn-danger':'btn-primary'}" id="saveBtn" ${issue?'style="background:var(--danger);color:#fff"':''}>${issue?'بلّغ عن المشكلة':(fix?'ابعته للمراجعة تاني':'✓ تمام — اتراجع')}</button></div>
+  </div></div>`;
+  const ov=document.getElementById('overlay'); ov.addEventListener('click',e=>{ if(e.target===ov) closeModal(); });
+  document.getElementById('closeX').addEventListener('click',closeModal); document.getElementById('cancelBtn').addEventListener('click',closeModal);
+  document.getElementById('saveBtn').addEventListener('click',async ()=>{
+    const text=document.getElementById('rv_text').value.trim();
+    const cur=DB.transfers.find(x=>x.id===id);
+    if(!cur){ closeModal(); return; }
+    if((issue||fix) && !text){ showToast(issue?'اكتب إيه المشكلة':'اكتب اتصلح إزاي'); return; }
+    const now=new Date().toISOString();
+    cur.reviewLog=cur.reviewLog||[];
+    if(issue){
+      if(!canReviewTr(cur)){ closeModal(); showToast('الإذن ده اتراجع بالفعل'); renderTransfersTab(); return; }
+      const rl=trLines(cur).map((l,i)=>{ const v=document.querySelector(`[data-rva="${i}"]`).value.trim(); return {name:l.fromItemName, sent:Number(l.fromQty)||0, actual: v===''?null:Number(v)}; });
+      cur.review={status:'issue', text, lines:rl, by:userTag(), at:now};
+      cur.reviewLog.push({kind:'issue', text, lines:rl, by:userTag(), at:now});
+      logAction(`بلّغ عن مشكلة في إذن صرف ${whLabel(cur.fromWarehouse)} ← ${whLabel(cur.toWarehouse)} (${trDocDate(cur)}): ${text}`);
+    } else if(fix){
+      if(!canResolveTr(cur)){ closeModal(); showToast('الإذن ده اتصلح بالفعل'); renderTransfersTab(); return; }
+      cur.review={status:'pending', fixedNote:text, fixedBy:userTag(), fixedAt:now};
+      cur.reviewLog.push({kind:'fixed', note:text, by:userTag(), at:now});
+      logAction(`صلّح إذن صرف ${whLabel(cur.fromWarehouse)} ← ${whLabel(cur.toWarehouse)} وبعته للمراجعة تاني: ${text}`);
+    } else {
+      if(!canReviewTr(cur)){ closeModal(); showToast('الإذن ده اتراجع بالفعل'); renderTransfersTab(); return; }
+      cur.review={status:'ok', note:text, by:userTag(), at:now};
+      cur.reviewLog.push({kind:'ok', note:text, by:userTag(), at:now});
+      logAction(`راجع إذن صرف ${whLabel(cur.fromWarehouse)} ← ${whLabel(cur.toWarehouse)} (${trDocDate(cur)}) — تمام`);
+    }
+    await persist(); closeModal(); renderTransfersTab(); renderNav();
+    showToast(issue?'اتبلّغ عن المشكلة — هتوصل لأمين الخامات والأدمن':(fix?'اتبعت للمراجعة تاني':'✓ اتراجع'));
+  });
+}
 function canSenderEdit(t){ return trStatus(t)==='pending' && (isAllWhUser() || myWarehouse()===t.fromWarehouse); }
 function openAdminTransferEdit(id){
   const t = DB.transfers.find(x=>x.id===id);
   if(!t) return;
-  const adminMode = !!isAdmin;
+  const fixMode = !isAdmin && canResolveTr(t);
+  const adminMode = !!isAdmin || fixMode;
   if(!adminMode && !canSenderEdit(t)){ showToast('التحويل ده اتستلم خلاص — التعديل للأدمن بس'); renderTransfersTab(); return; }
   const st = trStatus(t);
   const senderDests = adminMode ? null : myDestinations(t.fromWarehouse);
@@ -4330,6 +4568,7 @@ function openAdminTransferEdit(id){
     </div>`;
   const overlay = document.getElementById('overlay');
   overlay.addEventListener('click',(e)=>{ if(e.target===overlay) closeModal(); });
+  if(fixMode){ const sf=document.getElementById('ae_status'); if(sf){ sf.value='received'; sf.closest('.field').style.display='none'; } const ff=document.getElementById('ae_from'); if(ff) ff.disabled=true; const tf=document.getElementById('ae_to'); if(tf) tf.disabled=true; }
   document.getElementById('closeX').addEventListener('click', closeModal);
   document.getElementById('cancelBtn').addEventListener('click', closeModal);
   const rowsWrap = document.getElementById('aeRows');
@@ -4700,6 +4939,7 @@ function autoReceiveTransfer(t){
   t.status = 'received';
   t.autoReceived = true;
   t.receivedBy = 'استلام تلقائي';
+  t.reviewRequired = true; t.review = {status:'pending'}; // المخزن المستلم لازم يراجعه
   t.receivedAt = new Date().toISOString();
 }
 
@@ -5954,6 +6194,20 @@ function hallReportsOf(dept){ return (DB.hallReports||[]).filter(r=>r.dept===dep
 function canEditHall(dept){ return !isViewer() && (isAllWhUser() || myWarehouse()===dept); }
 /* التعبئة: الوحدة بيكتبها المستخدم (استلموا / عبّوا / الهالك) — النسبة بتتحسب على الوحدة الأساسية بس (أكبر كمية استلموها) */
 const HALL_UNIT_SUGGEST = ['كجم','طن','جرام','كرتونة','كيس','شكارة','برطمان','علبة','قطعة','رشاقة','شجرة','عربية','رول','دستة'];
+/* قايمة وحدات + "وحدة تانية" بتكتبها بإيدك. القيمة الفعلية دايمًا في الـinput اللي واخد الكلاس */
+function hlUnitPicker(cls, value){
+  value=String(value||'').trim();
+  const inList=HALL_UNIT_SUGGEST.includes(value);
+  return `<div class="hl-up"><select class="hl-up-sel">${HALL_UNIT_SUGGEST.map(u=>`<option value="${u}" ${u===value?'selected':''}>${u}</option>`).join('')}<option value="__other" ${!inList&&value?'selected':''}>✏️ وحدة تانية...</option></select>
+    <input type="text" class="${cls}" value="${esc(value)}" placeholder="اكتب الوحدة" style="${inList||!value?'display:none;':''}margin-top:4px;"></div>`;
+}
+if(!window._hlUpWired){ window._hlUpWired=true;
+  document.addEventListener('change',e=>{ const sel=e.target; if(!sel.classList||!sel.classList.contains('hl-up-sel')) return;
+    const inp=sel.parentElement.querySelector('input');
+    if(sel.value==='__other'){ inp.style.display=''; inp.value=''; inp.focus(); }
+    else { inp.style.display='none'; inp.value=sel.value; }
+    inp.dispatchEvent(new Event('input',{bubbles:true})); });
+}
 function hu(u){ return String(u||'').trim() || 'كجم'; }
 function hallRecUnit(p){ return hu(p.recUnit); }
 function hallUnitGroups(rows){ const m={}; rows.forEach(([q,u])=>{ q=Number(q)||0; if(!q) return; u=hu(u); m[u]=Math.round(((m[u]||0)+q)*100)/100; }); return m; }
@@ -6109,9 +6363,9 @@ function openHallModal(dept, editId){
     d.innerHTML = isPack ? `
       <div class="field" style="flex:2;min-width:180px;"><label>${first?'الصنف':''}</label><input type="text" class="hp_name" list="hlProducts" placeholder="مثال: مصاصة لايت 14جم" value="${esc(v.name||'')}"></div>
       <div class="field" style="flex:.9;min-width:85px;"><label>${first?'استلموا':''}</label><input type="number" step="0.01" class="hp_rec" placeholder="0" value="${v.received??''}"></div>
-      <div class="field" style="flex:.9;min-width:90px;"><label>${first?'الوحدة':''}</label><input type="text" class="hp_recUnit" list="hlUnits" placeholder="كجم" value="${esc(v.received!==undefined?hallRecUnit(v):'كجم')}"></div>
+      <div class="field" style="flex:.9;min-width:90px;"><label>${first?'الوحدة':''}</label>${hlUnitPicker('hp_recUnit', v.received!==undefined?hallRecUnit(v):'كجم')}</div>
       <div class="field" style="flex:.9;min-width:85px;"><label>${first?'عبّوا':''}</label><input type="number" step="0.01" class="hp_packed" placeholder="0" value="${v.packed??''}"></div>
-      <div class="field" style="flex:.9;min-width:90px;"><label>${first?'الوحدة':''}</label><input type="text" class="hp_unit" list="hlUnits" placeholder="كرتونة" value="${esc(v.packedUnit||'كرتونة')}"></div>
+      <div class="field" style="flex:.9;min-width:90px;"><label>${first?'الوحدة':''}</label>${hlUnitPicker('hp_unit', v.packedUnit||'كرتونة')}</div>
       <button type="button" class="icon-btn danger" title="حذف">${svgIcon('trash','sm')}</button>` : `
       <div class="field" style="flex:2.2;min-width:200px;"><label>${first?'الصنف':''}</label><input type="text" class="hp_name" list="hlProducts" placeholder="مثال: مصاصة توتي لولي 18جم" value="${esc(v.name||'')}"></div>
       <div class="field" style="flex:1;min-width:110px;"><label>${first?'الكمية (كجم)':''}</label><input type="number" step="0.01" class="hp_qty" placeholder="0" value="${v.qty??''}"></div>
@@ -6125,7 +6379,7 @@ function openHallModal(dept, editId){
     d.innerHTML = `
       <div class="field" style="flex:2.2;min-width:200px;"><label>${first?'نوع الهالك':''}</label><input type="text" class="hw_type" list="hlWasteTypes" placeholder="اختار أو اكتب" value="${esc(v.type||'')}"></div>
       <div class="field" style="flex:1;min-width:110px;"><label>${first?(isPack?'الكمية':'الكمية (كجم)'):''}</label><input type="number" step="0.01" class="hw_qty" placeholder="0" value="${v.qty??''}"></div>
-      ${isPack?`<div class="field" style="flex:.9;min-width:90px;"><label>${first?'الوحدة':''}</label><input type="text" class="hw_unit" list="hlUnits" placeholder="كجم" value="${esc(hu(v.unit))}"></div>`:''}
+      ${isPack?`<div class="field" style="flex:.9;min-width:90px;"><label>${first?'الوحدة':''}</label>${hlUnitPicker('hw_unit', hu(v.unit))}</div>`:''}
       <button type="button" class="icon-btn danger" title="حذف">${svgIcon('trash','sm')}</button>`;
     wasteWrap.appendChild(d);
     d.querySelector('button').onclick=()=>{ d.remove(); updTotals(); };
@@ -7017,8 +7271,10 @@ function updateNotifBell(){
   if(!bell.querySelector('.icon-svg')) bell.insertAdjacentHTML('afterbegin', svgIcon('bell'));
 
   const low = lowStockItems();
-  if(low.length){
-    badge.textContent = low.length > 99 ? '99+' : low.length;
+  const nTr = myReviewList().length + myIssueList().length + myAddApprovals().length;
+  if(low.length || nTr){
+    const tot = low.length + nTr;
+    badge.textContent = tot > 99 ? '99+' : tot;
     badge.classList.remove('hidden');
   } else {
     badge.classList.add('hidden');
@@ -7029,11 +7285,22 @@ function updateNotifBell(){
 function renderNotifDropdown(low){
   const dd = document.getElementById('notifDropdown');
   if(!dd) return;
+  const rv = myReviewList(), is = myIssueList(), ad = myAddApprovals();
+  const trHtml = (rv.length||is.length||ad.length) ? `<div class="notif-dd-head">الأذون (${rv.length+is.length+ad.length})</div><div class="notif-dd-list">
+      ${ad.map(t=>`<button class="notif-dd-item" data-kind="transfers"><span class="notif-dd-name">➕ إذن إضافة من الإنتاج التام مستني موافقتك</span><span class="notif-dd-bal">${fmtDateAr(trDocDate(t))}</span></button>`).join('')}
+      ${rv.map(t=>`<button class="notif-dd-item" data-kind="transfers"><span class="notif-dd-name">📦 إذن من ${esc(whLabel(t.fromWarehouse))} محتاج مراجعتك</span><span class="notif-dd-bal">${fmtDateAr(trDocDate(t))}</span></button>`).join('')}
+      ${is.map(t=>`<button class="notif-dd-item" data-kind="transfers"><span class="notif-dd-name" style="color:var(--danger)">⚠ مشكلة في إذن لـ ${esc(whLabel(t.toWarehouse))}: ${esc((t.review&&t.review.text)||'')}</span><span class="notif-dd-bal">${fmtDateAr(trDocDate(t))}</span></button>`).join('')}
+    </div>` : '';
+  if(trHtml && (!low || !low.length)){
+    dd.innerHTML = trHtml;
+    dd.querySelectorAll('.notif-dd-item').forEach(b=>b.addEventListener('click', ()=>{ closeNotifDropdown(); setTab(b.dataset.kind); }));
+    return;
+  }
   if(!low || !low.length){
     dd.innerHTML = `<div class="notif-empty">لا يوجد أصناف تحت حد الأمان حاليًا 👍</div>`;
     return;
   }
-  dd.innerHTML = `
+  dd.innerHTML = trHtml + `
     <div class="notif-dd-head">أصناف تحت حد الأمان (${low.length})</div>
     <div class="notif-dd-list">
       ${low.map(it=>`
