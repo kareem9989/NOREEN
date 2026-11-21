@@ -887,7 +887,7 @@ const ROLE_READONLY = { whman:['raw'], whpack:['raw'] };
 // فئات مخزن الخامات المسموح يشوفها الدور (لو مش موجود => كل الفئات)
 const ROLE_RAW_CATS = { whpack:['أكياس','عبوات','كراتين','استيكر'] };
 // المخازن اللي كل دور يقدر يحوّل ليها
-const ROLE_DEST = { warehouse:['manufacturing','packaging'], whman:['packaging'], whpack:[], whfin:[] }; // التعبئة ← الإنتاج التام بقى بإذن إضافة من الإنتاج التام
+const ROLE_DEST = { warehouse:['manufacturing','packaging'], whman:['packaging'], whpack:['finished'], whfin:[] }; // التعبئة ← الإنتاج التام: بإذن صرف (عادل يأكد الاستلام) أو بإذن إضافة من الإنتاج التام
 const VIEWER_ROLES=['finance','factory']; // مراقب مالي + مدير المصنع: عرض بس + ملاحظات
 function isViewer(){ return !!(currentUser && VIEWER_ROLES.includes(currentUser.role)); }
 function isReadOnlyTab(tabId){ if(isViewer()) return true; return !!(currentUser && ROLE_READONLY[currentUser.role] && ROLE_READONLY[currentUser.role].includes(tabId)); }
@@ -4028,7 +4028,7 @@ function canReceive(t){ return trStatus(t)==='pending' && (isAllWhUser() || myWa
 function canCancelSend(t){ return trStatus(t)==='pending' && (isAllWhUser() || myWarehouse()===t.fromWarehouse); }
 function canEditDraft(t){ return trStatus(t)==='draft' && (isAllWhUser() || myWarehouse()===t.fromWarehouse); }
 function myDestinations(fromWh){
-  if(isAllWhUser()) return WH_DEFS.filter(w=>w.id!=='raw' && w.id!==fromWh && !(fromWh==='packaging' && w.id==='finished')).map(w=>w.id);
+  if(isAllWhUser()) return WH_DEFS.filter(w=>w.id!=='raw' && w.id!==fromWh).map(w=>w.id);
   return (currentUser && ROLE_DEST[currentUser.role]) || [];
 }
 function visibleTransfers(){
@@ -4298,7 +4298,7 @@ function undoTransferEffects(t){
       if(fromItem) fromItem.balance = Math.round((fromItem.balance + Number(ln.fromQty||0))*100)/100;
     }
     if(st==='received'){
-      const toItem = toArr.find(i=>i.id===ln.toItemId) || whFind(toArr, ln.toItemName||ln.fromItemName, ln.unit);
+      const toItem = toArr.find(i=>i.id===ln.toItemId) || trDestFind(t, toArr, ln.toItemName||ln.fromItemName, ln.unit);
       if(toItem) toItem.balance = Math.round((toItem.balance - Number(ln.toQty||0))*100)/100;
     }
   });
@@ -4320,10 +4320,11 @@ function applyTransferEffects(t){
       fromItem.history.push({date, ts:new Date().toISOString(), type:'صرف', qty:Number(ln.fromQty), notes:`تحويل إلى ${whLabel(t.toWarehouse)}${ln.unit?' — '+ln.unit:''}${tag}`, refId:t.id, by:userTag()});
     }
     if(st==='received'){
-      let toItem = whFind(toArr, ln.fromItemName, ln.unit);
+      let toItem = trDestFind(t, toArr, ln.fromItemName, ln.unit);
       if(toItem && !unitIsClear(toItem.unit) && unitIsClear(ln.unit)) toItem.unit = ln.unit;
       if(!toItem){
         toItem = {id:uid(), name:ln.fromItemName, balance:0, history:[], unit:unitShow(ln.unit)};
+        if(t.toWarehouse==='finished') toItem.country = t.order||'';
         if(t.toWarehouse==='raw') Object.assign(toItem,{category:'',supplier:'',variant:'',barcode:'',notes:'',productionDate:'',expiryDate:''});
         toArr.unshift(toItem);
       }
@@ -4346,7 +4347,13 @@ function isAddReq(t){ return t && t.kind==='add'; }
 /* إذن الصرف من مخزن التعبئة: المستلم من التصنيع + الهالك ونوعه (إجباري — للتسجيل بس) */
 const TR_EXTRA_KEYS=['recvQty','recvUnit','wasteQty','wasteUnit','wasteType'];
 function trExtraOf(l){ const o={}; TR_EXTRA_KEYS.forEach(k=>{ if(l && l[k]!==undefined) o[k]=l[k]; }); return o; }
-function packExtraNeeded(fromWh){ return fromWh==='packaging'; }
+function packExtraNeeded(fromWh, toWh){ return fromWh==='packaging' && toWh==='finished'; }
+// البحث عن الصنف في المخزن المستلم — في الإنتاج التام لازم كمان نفس الأوردر/الدولة
+function trDestFind(t, toArr, name, unit){
+  if(t.toWarehouse!=='finished') return whFind(toArr, name, unit);
+  const c=String(t.order||'').trim();
+  return toArr.find(i=>i.name.trim()===String(name||'').trim() && sameUnit(i.unit, unit) && (i.country||'').trim()===c) || null;
+}
 function wasteTypeOptionsHtml(id){
   const types=[...new Set(['كسر','تلف عبوة','تغليف بايظ','وزن ناقص', ...(DB.transfers||[]).flatMap(x=>trLines(x).map(l=>String(l.wasteType||'').trim()))].filter(Boolean))];
   return `<datalist id="${id}">${types.map(n=>`<option value="${esc(n)}">`).join('')}</datalist>`;
@@ -4730,9 +4737,9 @@ function openReceiveModal(id){
     const date = todayISO();
     const newLines = trLines(t2).map((ln,i)=>{
       const q = qtys[i];
-      let toItem = whFind(toArr, ln.fromItemName, ln.unit);
+      let toItem = trDestFind(t2, toArr, ln.fromItemName, ln.unit);
       if(toItem && !unitIsClear(toItem.unit) && unitIsClear(ln.unit)) toItem.unit = ln.unit;
-      if(!toItem){ toItem = {id:uid(), name:ln.fromItemName, balance:0, history:[], unit:unitShow(ln.unit)}; if(t2.toWarehouse==='raw'){ Object.assign(toItem,{category:'',supplier:'',variant:'',barcode:'',notes:'',productionDate:'',expiryDate:''}); } toArr.unshift(toItem); }
+      if(!toItem){ toItem = {id:uid(), name:ln.fromItemName, balance:0, history:[], unit:unitShow(ln.unit)}; if(t2.toWarehouse==='finished') toItem.country = t2.order||''; if(t2.toWarehouse==='raw'){ Object.assign(toItem,{category:'',supplier:'',variant:'',barcode:'',notes:'',productionDate:'',expiryDate:''}); } toArr.unshift(toItem); }
       toItem.balance = Math.round((toItem.balance + q)*100)/100;
       toItem.history = toItem.history || [];
       const diff = Math.round((q - Number(ln.fromQty))*100)/100;
@@ -5058,7 +5065,7 @@ function openTransferModal(prefill, editId){
     updateBal(div);
   }
   function togglePackExtra(){
-    const on = packExtraNeeded(fromWhSel.value);
+    const on = packExtraNeeded(fromWhSel.value, toWhSel.value);
     const ow = document.getElementById('trOrderWrap'); if(ow) ow.style.display = on ? '' : 'none';
     rowsWrap.querySelectorAll('.tr-row').forEach(r=>{
       r.style.padding = on ? '10px' : ''; r.style.border = on ? '1px solid var(--border)' : ''; r.style.borderRadius = on ? '10px' : '';
@@ -5090,6 +5097,7 @@ function openTransferModal(prefill, editId){
   if(!document.getElementById('pxWasteTypes')) rowsWrap.insertAdjacentHTML('beforebegin', wasteTypeOptionsHtml('pxWasteTypes'));
   if(!document.getElementById('trUnitsList')) document.body.insertAdjacentHTML('beforeend', `<datalist id="trUnitsList">${TR_UNITS.map(u=>`<option value="${u}">`).join('')}</datalist>`);
   fromWhSel.addEventListener('change', refill);
+  toWhSel.addEventListener('change', ()=>togglePackExtra());
   refill();
   if(draft) draft.lines.forEach(ln=>addRow(ln)); else addRow();
   if(prefill.fromItemId){
@@ -5122,7 +5130,7 @@ function openTransferModal(prefill, editId){
       if(!r.fromItemName){ showToast('فيه صف من غير اسم صنف'); return null; }
       if(!r.unit){ showToast(`اختار الوحدة لـ "${r.fromItemName}" (كيس / علبة / كرتونة / كجم...)`); return null; }
       if(!r.fromQty || r.fromQty<=0){ showToast(`اكتب كمية صحيحة لـ "${r.fromItemName}"`); return null; }
-      if(packExtraNeeded(fromWh)){
+      if(packExtraNeeded(fromWh, toWh)){
         const x = packExtraRead(r._row, r.fromItemName);
         if(x.err){ showToast(x.err); return null; }
         Object.assign(r, x.data);
@@ -5130,7 +5138,7 @@ function openTransferModal(prefill, editId){
       delete r._row;
     }
     let order = '';
-    if(packExtraNeeded(fromWh)){ order = document.getElementById('f_trOrder').value.trim(); if(!order){ showToast('اكتب الأوردر / الدولة'); return null; } }
+    if(packExtraNeeded(fromWh, toWh)){ order = document.getElementById('f_trOrder').value.trim(); if(!order){ showToast('اكتب الأوردر / الدولة'); return null; } }
     return {fromWh, toWh, notes, rows, order};
   }
   const phIn=document.getElementById('f_trPhotos');
@@ -6295,7 +6303,7 @@ function hallDayName(d){ try{ return new Date(d+'T12:00:00').toLocaleDateString(
    - مسؤول الصالة والملاحظات اللي بتتكتب بإيد على التقرير بتفضل زي ما هي. */
 function autoPackHallId(date){ return 'hpauto_'+date; }
 function packTrForHall(t){
-  return t && !isAddReq(t) && t.fromWarehouse==='packaging' && ['pending','received'].includes(trStatus(t))
+  return t && !isAddReq(t) && t.fromWarehouse==='packaging' && t.toWarehouse==='finished' && ['pending','received'].includes(trStatus(t))
     && trLines(t).some(l=>Number(l.recvQty)>0);
 }
 function buildAutoPackHall(date, trs){
