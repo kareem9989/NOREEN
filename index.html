@@ -1364,8 +1364,9 @@ function viewerGuard(){
     try{ renderContent(); renderNav(); }catch(e){}
   }
 }
-function persist(silent){
+function persist(silent){ /* syncAutoPackHall: تقرير صالة التعبئة التلقائي من أذون الصرف */
   if(isViewer()) viewerGuard();
+  else { try{ syncAutoPackHall(); }catch(e){ console.error('تقرير صالة التعبئة التلقائي', e); } }
   if(!silent) setSaveUI('saving');
   return new Promise((resolve)=>{
     persistWaiters.push(resolve);
@@ -4158,7 +4159,7 @@ function renderTransfersTab(){
         ${list.map(t=>{
           const st = TR_STATUS[trStatus(t)];
           const lines = trLines(t);
-          const itemLabel = lines.map(ln=> (ln.fromItemName===ln.toItemName||!ln.toItemName ? esc(ln.fromItemName) : `${esc(ln.fromItemName)} ← ${esc(ln.toItemName)}`) + (ln.order?` <span class="muted" style="font-size:11px">(${esc(ln.order)})</span>`:'') + (isAddReq(t)?arExtraHtml(ln):'')).join('<br>');
+          const itemLabel = lines.map(ln=> (ln.fromItemName===ln.toItemName||!ln.toItemName ? esc(ln.fromItemName) : `${esc(ln.fromItemName)} ← ${esc(ln.toItemName)}`) + (ln.order?` <span class="muted" style="font-size:11px">(${esc(ln.order)})</span>`:'') + arExtraHtml(ln)).join('<br>');
           const sentQty = lines.map(ln=> fmtNum(ln.fromQty)+trUnitLabel(ln)).join('<br>');
           const recQty = trStatus(t)==='received' ? lines.map(ln=>{
             const r = Number(ln.toQty), s2 = Number(ln.fromQty);
@@ -4206,7 +4207,7 @@ function renderTransfersTab(){
               ${t.editedAt?`<div style="font-size:11px;color:var(--warn)">اتعدل: ${fmtDateTimeAr(t.editedAt)}</div>`:''}</td>
             <td>${isAddReq(t)?'<span class="pill pill-ok" style="font-size:11px;display:inline-block;margin-bottom:4px">➕ إذن إضافة</span><br>':''}<span class="pill pill-navy">${esc(whLabel(t.fromWarehouse))}</span></td>
             <td><span class="pill pill-navy">${esc(whLabel(t.toWarehouse))}</span></td>
-            <td style="font-weight:700">${itemLabel}${t.notes?`<div class="muted" style="font-size:11.5px;font-weight:500;">${esc(t.notes)}</div>`:''}</td>
+            <td style="font-weight:700">${t.order&&!isAddReq(t)?`<span class="pill pill-navy" style="font-size:11px;display:inline-block;margin-bottom:4px">أوردر: ${esc(t.order)}</span><br>`:''}${itemLabel}${t.notes?`<div class="muted" style="font-size:11.5px;font-weight:500;">${esc(t.notes)}</div>`:''}</td>
             <td class="num">${sentQty}</td>
             <td class="num">${recQty}</td>
             <td><span class="pill ${st.cls}">${st.label}</span>${t.receiveNotes?`<div class="muted" style="font-size:11px;margin-top:3px;">${esc(t.receiveNotes)}</div>`:''}${trReviewBadge(t)}</td>
@@ -4342,6 +4343,37 @@ function applyTransferEffects(t){
 /* ===== إذن إضافة: الإنتاج التام بيطلب إضافة أصناف من التعبئة، والتعبئة بتوافق ===== */
 function isAddReq(t){ return t && t.kind==='add'; }
 // سطر تحت الصنف في إذن الإضافة: المستلم من التصنيع + الهالك ونوعه (للتسجيل بس — مش بيأثر على الرصيد)
+/* إذن الصرف من مخزن التعبئة: المستلم من التصنيع + الهالك ونوعه (إجباري — للتسجيل بس) */
+const TR_EXTRA_KEYS=['recvQty','recvUnit','wasteQty','wasteUnit','wasteType'];
+function trExtraOf(l){ const o={}; TR_EXTRA_KEYS.forEach(k=>{ if(l && l[k]!==undefined) o[k]=l[k]; }); return o; }
+function packExtraNeeded(fromWh){ return fromWh==='packaging'; }
+function wasteTypeOptionsHtml(id){
+  const types=[...new Set(['كسر','تلف عبوة','تغليف بايظ','وزن ناقص', ...(DB.transfers||[]).flatMap(x=>trLines(x).map(l=>String(l.wasteType||'').trim()))].filter(Boolean))];
+  return `<datalist id="${id}">${types.map(n=>`<option value="${esc(n)}">`).join('')}</datalist>`;
+}
+function packExtraFieldsHtml(v){
+  v=v||{};
+  return `<div class="px-extra" style="flex-basis:100%;display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;">
+    <div class="field" style="flex:1;margin:0;min-width:120px;"><label>المستلم من التصنيع *</label><input type="number" step="0.01" min="0" class="px_recv" placeholder="0" value="${v.recvQty??''}"></div>
+    <div class="field" style="flex:1;margin:0;min-width:105px;"><label>وحدة المستلم</label>${unitSelectHtml(null, v.recvUnit||'كجم', 'px_recvUnit')}</div>
+    <div class="field" style="flex:1;margin:0;min-width:110px;"><label>الهالك قد إيه *</label><input type="number" step="0.01" min="0" class="px_wQty" placeholder="0" value="${v.wasteQty??''}"></div>
+    <div class="field" style="flex:1;margin:0;min-width:105px;"><label>وحدة الهالك</label>${unitSelectHtml(null, v.wasteUnit||'كجم', 'px_wUnit')}</div>
+    <div class="field" style="flex:2;margin:0;min-width:150px;"><label>نوع الهالك</label><input type="text" class="px_wType" list="pxWasteTypes" placeholder="مثال: كسر / تلف عبوة" value="${esc(v.wasteType||'')}"></div>
+  </div>`;
+}
+// بترجع {data} أو {err}
+function packExtraRead(row, itemName){
+  const g=c=>row.querySelector(c);
+  const recvRaw=g('.px_recv').value.trim(), wRaw=g('.px_wQty').value.trim();
+  const d={recvQty:Number(recvRaw), recvUnit:g('.px_recvUnit').value, wasteQty:Number(wRaw), wasteUnit:g('.px_wUnit').value, wasteType:g('.px_wType').value.trim()};
+  if(!(d.recvQty>0)) return {err:`اكتب كمية الإنتاج المستلم من التصنيع لـ "${itemName}"`};
+  if(!d.recvUnit) return {err:`اختار وحدة المستلم من التصنيع لـ "${itemName}"`};
+  if(wRaw==='' || !(d.wasteQty>=0)) return {err:`اكتب الهالك قد إيه لـ "${itemName}" (لو مفيش هالك اكتب 0)`};
+  if(d.wasteQty>0 && !d.wasteUnit) return {err:`اختار وحدة الهالك لـ "${itemName}"`};
+  if(d.wasteQty>0 && !d.wasteType) return {err:`اكتب نوع الهالك لـ "${itemName}"`};
+  if(!(d.wasteQty>0)) d.wasteType='';
+  return {data:d};
+}
 function arExtraHtml(ln){
   if(!ln || (ln.recvQty===undefined && ln.wasteQty===undefined)) return '';
   const p=[];
@@ -4363,7 +4395,6 @@ function openAddReqModal(editId){
     <div class="modal-head"><h3>${t?'تعديل إذن إضافة':'إذن إضافة جديد'} — من التعبئة للإنتاج التام</h3><button class="modal-close" id="closeX">✕</button></div>
     <div class="modal-body">
       <datalist id="arNames">${names.map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
-      <datalist id="arWasteTypes">${[...new Set(['كسر','تلف عبوة','تغليف بايظ','وزن ناقص', ...(DB.transfers||[]).filter(isAddReq).flatMap(x=>trLines(x).map(l=>String(l.wasteType||'').trim()))].filter(Boolean))].map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
       <div class="field"><label>📅 التاريخ</label><input type="date" id="ar_date" value="${t?esc(t.docDate||todayISO()):todayISO()}" max="${todayISO()}"></div>
       <div class="field"><label>الأصناف اللي عايز تضيفها للإنتاج التام *</label><div id="arRows" style="display:flex;flex-direction:column;gap:8px;"></div>
         <button type="button" class="btn btn-ghost btn-sm" id="arAdd" style="margin-top:8px;">+ صنف تاني</button></div>
@@ -4377,19 +4408,12 @@ function openAddReqModal(editId){
   const wrap=document.getElementById('arRows');
   function addRow(v){
     v=v||{}; const d=document.createElement('div'); d.className='ar-row'; const first=!wrap.children.length;
-    d.style.cssText='display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;padding:10px;border:1px solid var(--border);border-radius:10px;';
-    d.innerHTML=`<div class="field" style="flex:2;margin:0;min-width:170px;"><label>الصنف</label><input type="text" class="ar_name" list="arNames" placeholder="اسم الصنف" value="${esc(v.fromItemName||'')}"></div>
-      <div class="field" style="flex:1;margin:0;min-width:110px;"><label>المستلم من التصنيع *</label><input type="number" step="0.01" min="0" class="ar_recv" placeholder="0" value="${v.recvQty??''}"></div>
-      <div class="field" style="flex:1;margin:0;min-width:105px;"><label>وحدة المستلم</label>${unitSelectHtml(null, v.recvUnit||'كجم', 'ar_recvUnit')}</div>
-      <div class="field" style="flex:.9;margin:0;min-width:90px;"><label>الكمية المضافة للتام</label><input type="number" step="0.01" min="0" class="ar_qty" placeholder="0" value="${v.fromQty??''}"></div>
-      <div class="field" style="flex:1;margin:0;min-width:105px;"><label>الوحدة</label>${unitSelectHtml(null, v.unit||'كرتونة', 'ar_unit')}</div>
-      <div class="field" style="flex:1.3;margin:0;min-width:140px;"><label>الأوردر</label><select class="ar_order"><option value="">— بدون أوردر —</option>${orders.map(o=>`<option value="${esc(o)}" ${v.order===o?'selected':''}>${esc(o)}</option>`).join('')}</select></div>
+    d.style.cssText='display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;';
+    d.innerHTML=`<div class="field" style="flex:2;margin:0;min-width:170px;"><label>${first?'الصنف':''}</label><input type="text" class="ar_name" list="arNames" placeholder="اسم الصنف" value="${esc(v.fromItemName||'')}"></div>
+      <div class="field" style="flex:.9;margin:0;min-width:90px;"><label>${first?'الكمية':''}</label><input type="number" step="0.01" min="0" class="ar_qty" placeholder="0" value="${v.fromQty??''}"></div>
+      <div class="field" style="flex:1;margin:0;min-width:105px;"><label>${first?'الوحدة':''}</label>${unitSelectHtml(null, v.unit||'كرتونة', 'ar_unit')}</div>
+      <div class="field" style="flex:1.3;margin:0;min-width:140px;"><label>${first?'الأوردر':''}</label><select class="ar_order"><option value="">— بدون أوردر —</option>${orders.map(o=>`<option value="${esc(o)}" ${v.order===o?'selected':''}>${esc(o)}</option>`).join('')}</select></div>
       <button type="button" class="icon-btn danger" title="حذف">${svgIcon('trash','sm')}</button>
-      <div style="flex-basis:100%;display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;">
-        <div class="field" style="flex:1;margin:0;min-width:110px;"><label>الهالك قد إيه *</label><input type="number" step="0.01" min="0" class="ar_wQty" placeholder="0" value="${v.wasteQty??''}"></div>
-        <div class="field" style="flex:1;margin:0;min-width:105px;"><label>وحدة الهالك</label>${unitSelectHtml(null, v.wasteUnit||'كجم', 'ar_wUnit')}</div>
-        <div class="field" style="flex:2;margin:0;min-width:160px;"><label>نوع الهالك</label><input type="text" class="ar_wType" list="arWasteTypes" placeholder="مثال: كسر / تلف عبوة" value="${esc(v.wasteType||'')}"></div>
-      </div>
       <div class="muted ar_hint" style="font-size:11px;flex-basis:100%;margin-top:-4px;"></div>`;
     wrap.appendChild(d);
     d.querySelector('.icon-btn').onclick=()=>{ if(wrap.children.length>1) d.remove(); else showToast('لازم صنف واحد على الأقل'); };
@@ -4403,21 +4427,12 @@ function openAddReqModal(editId){
   (t?trLines(t):[{}]).forEach(addRow);
   document.getElementById('arAdd').addEventListener('click',()=>addRow());
   document.getElementById('saveBtn').addEventListener('click',async ()=>{
-    const rows=[...wrap.querySelectorAll('.ar-row')].map(d=>({fromItemName:d.querySelector('.ar_name').value.trim(), fromQty:Number(d.querySelector('.ar_qty').value), unit:d.querySelector('.ar_unit').value, order:d.querySelector('.ar_order').value,
-      recvRaw:d.querySelector('.ar_recv').value.trim(), recvUnit:d.querySelector('.ar_recvUnit').value,
-      wasteRaw:d.querySelector('.ar_wQty').value.trim(), wasteUnit:d.querySelector('.ar_wUnit').value, wasteType:d.querySelector('.ar_wType').value.trim()})).filter(r=>r.fromItemName||r.fromQty||r.recvRaw||r.wasteRaw);
+    const rows=[...wrap.querySelectorAll('.ar-row')].map(d=>({fromItemName:d.querySelector('.ar_name').value.trim(), fromQty:Number(d.querySelector('.ar_qty').value), unit:d.querySelector('.ar_unit').value, order:d.querySelector('.ar_order').value})).filter(r=>r.fromItemName||r.fromQty);
     if(!rows.length){ showToast('اكتب صنف وكمية'); return; }
     for(const r of rows){
       if(!r.fromItemName){ showToast('فيه صف من غير اسم صنف'); return; }
-      if(!(Number(r.recvRaw)>0)){ showToast(`اكتب كمية الإنتاج المستلم من التصنيع لـ "${r.fromItemName}"`); return; }
-      if(!r.recvUnit){ showToast(`اختار وحدة المستلم من التصنيع لـ "${r.fromItemName}"`); return; }
       if(!(r.fromQty>0)){ showToast(`اكتب الكمية لـ "${r.fromItemName}"`); return; }
       if(!r.unit){ showToast(`اختار الوحدة لـ "${r.fromItemName}"`); return; }
-      if(r.wasteRaw==='' || !(Number(r.wasteRaw)>=0)){ showToast(`اكتب الهالك قد إيه لـ "${r.fromItemName}" (لو مفيش هالك اكتب 0)`); return; }
-      if(Number(r.wasteRaw)>0 && !r.wasteUnit){ showToast(`اختار وحدة الهالك لـ "${r.fromItemName}"`); return; }
-      if(Number(r.wasteRaw)>0 && !r.wasteType){ showToast(`اكتب نوع الهالك لـ "${r.fromItemName}"`); return; }
-      r.recvQty=Number(r.recvRaw); r.wasteQty=Number(r.wasteRaw); delete r.recvRaw; delete r.wasteRaw;
-      if(!(r.wasteQty>0)){ r.wasteType=''; }
     }
     const date=document.getElementById('ar_date').value||todayISO(), notes=document.getElementById('ar_notes').value.trim();
     if(t){
@@ -4601,7 +4616,7 @@ function openAdminTransferEdit(id){
   function addRow(v){
     v = v || {};
     const d = document.createElement('div');
-    d.className = 'ae-row';
+    d.className = 'ae-row'; d.dataset.extra = JSON.stringify(trExtraOf(v));
     d.style.cssText = 'display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;';
     d.innerHTML = `
       <div class="field" style="flex:2;margin:0;min-width:170px;"><label>${n===0?'الصنف':''}</label>${trItemFieldHtml(document.getElementById('ae_from').value,'ae_name',v)}</div>
@@ -4638,7 +4653,7 @@ function openAdminTransferEdit(id){
       const recRaw = r.querySelector('.ae_rec').value.trim();
       const {it, name, unit} = trRowRead(from, r, '.ae_name', '.ae_unit');
       return { fromItemId: it?it.id:null, fromItemName: it?it.name:name, fromQty: fq,
-               toQty: recRaw==='' ? fq : Number(recRaw), unit: (it && unitIsClear(it.unit)) ? it.unit : unit };
+               toQty: recRaw==='' ? fq : Number(recRaw), unit: (it && unitIsClear(it.unit)) ? it.unit : unit, extra: JSON.parse(r.dataset.extra||'{}') };
     }).filter(r=>r.fromItemName || r.fromQty);
     if(!rows.length){ showToast('اكتب صنف وكمية'); return; }
     for(const r of rows){
@@ -4664,7 +4679,7 @@ function openAdminTransferEdit(id){
     undoTransferEffects(t);
     t.fromWarehouse = from; t.toWarehouse = to; t.status = status;
     t.notes = document.getElementById('ae_notes').value.trim();
-    t.lines = rows.map(r=>({fromItemId:r.fromItemId, fromItemName:r.fromItemName, fromQty:r.fromQty, unit:r.unit, toQty:r.toQty}));
+    t.lines = rows.map(r=>({...(r.extra||{}), fromItemId:r.fromItemId, fromItemName:r.fromItemName, fromQty:r.fromQty, unit:r.unit, toQty:r.toQty}));
     if(!adminMode) t.lines.forEach(l=>{ delete l.toQty; });
     if(status==='pending' && !t.sentAt){ t.sentAt = new Date().toISOString(); t.sentBy = t.sentBy || userTag(); }
     if(status==='received' && !t.receivedAt){ t.receivedAt = new Date().toISOString(); t.receivedBy = userTag(); }
@@ -4689,7 +4704,7 @@ function openReceiveModal(id){
         <div class="modal-body">
           <div class="muted" style="font-size:12.5px;">من <b>${esc(whLabel(t.fromWarehouse))}</b> إلى <b>${esc(whLabel(t.toWarehouse))}</b> — أرسله ${esc(t.sentBy||'—')}</div>
           ${lines.map((ln,i)=>`
-            <div class="field"><label>${esc(ln.fromItemName)} — المرسل ${fmtNum(ln.fromQty)}${trUnitLabel(ln)}. الكمية اللي وصلت فعلاً *</label>
+            <div class="field"><label>${esc(ln.fromItemName)} — المرسل ${fmtNum(ln.fromQty)}${trUnitLabel(ln)}. الكمية اللي وصلت فعلاً *</label>${arExtraHtml(ln)}
               <input type="number" step="0.01" data-rec="${i}" value="${ln.fromQty}">
             </div>`).join('')}
           <div class="field"><label>ملاحظات الاستلام (اختياري)</label><input type="text" id="f_recNotes" placeholder="مثال: شكارة مقطوعة"></div>
@@ -4995,6 +5010,9 @@ function openTransferModal(prefill, editId){
             <div id="trRows" style="display:flex;flex-direction:column;gap:8px;"></div>
             <button type="button" class="btn btn-ghost btn-sm" id="trAddRow" style="margin-top:8px;">+ صنف تاني</button>
           </div>
+          <div class="field" id="trOrderWrap" style="display:none;"><label>الأوردر / الدولة * <span class="muted" style="font-weight:500">(بيروح لتقرير صالة التعبئة)</span></label>
+            <input type="text" id="f_trOrder" list="trOrderList" placeholder="مثال: السنغال" value="${draft?esc(draft.order||''):''}">
+            <datalist id="trOrderList">${hallOrderOptions().map(o=>`<option value="${esc(o)}">`).join('')}</datalist></div>
           <div class="field"><label>📅 تاريخ الإذن (التاريخ اللي على الورقة)</label><input type="date" id="f_docDate" value="${draft?(draft.docDate||draft.date||todayISO()):todayISO()}" max="${todayISO()}"></div>
           <div class="field"><label>ملاحظات (اختياري)</label><input type="text" id="f_notes" placeholder="مثال: أوردر السعودية" value="${draft?esc(draft.notes||''):''}"></div>
           <div class="field"><label>📷 صورة إذن الصرف (الورقة) <span class="muted" style="font-weight:500" id="trPhotoHint"></span></label>
@@ -5029,13 +5047,23 @@ function openTransferModal(prefill, editId){
       <div class="field" style="flex:1;margin:0;"><label>${rowN===0?'الكمية':''}</label><input type="number" step="0.01" class="tr_qty" placeholder="0" value="${v.fromQty!==undefined?esc(v.fromQty):''}"></div>
       <div class="field" style="flex:1.1;margin:0;min-width:110px;"><label>${rowN===0?'الوحدة':''}</label>${unitSelectHtml(null, v.unit, 'tr_unit')}</div>
       <button type="button" class="icon-btn danger cr-remove-row" title="حذف">${svgIcon('trash','sm')}</button>
+      ${packExtraFieldsHtml(v)}
       <div class="muted tr_bal" style="font-size:11px;flex-basis:100%;margin-top:-4px;"></div>`;
     rowsWrap.appendChild(div);
+    togglePackExtra();
     rowN++;
     div.querySelector('.cr-remove-row').onclick = ()=>{ if(rowsWrap.children.length>1) div.remove(); else showToast('لازم صنف واحد على الأقل'); };
     ['input','change'].forEach(ev=>div.querySelector('.tr_name').addEventListener(ev, ()=>updateBal(div)));
     div.querySelector('.tr_unit').addEventListener('change', ()=>updateBal(div));
     updateBal(div);
+  }
+  function togglePackExtra(){
+    const on = packExtraNeeded(fromWhSel.value);
+    const ow = document.getElementById('trOrderWrap'); if(ow) ow.style.display = on ? '' : 'none';
+    rowsWrap.querySelectorAll('.tr-row').forEach(r=>{
+      r.style.padding = on ? '10px' : ''; r.style.border = on ? '1px solid var(--border)' : ''; r.style.borderRadius = on ? '10px' : '';
+      const x = r.querySelector('.px-extra'); if(x) x.style.display = on ? 'flex' : 'none';
+    });
   }
   function updateBal(row){
     const r = trRowRead(fromWhSel.value, row, '.tr_name', '.tr_unit');
@@ -5057,7 +5085,9 @@ function openTransferModal(prefill, editId){
       .map(w=>`<option value="${w.id}" ${prefill.toWh===w.id?'selected':''}>${esc(w.label)}</option>`).join('');
     if(toWhSel.options.length===2) toWhSel.selectedIndex = 1;
     rowsWrap.querySelectorAll('.tr-row').forEach(updateBal);
+    togglePackExtra();
   }
+  if(!document.getElementById('pxWasteTypes')) rowsWrap.insertAdjacentHTML('beforebegin', wasteTypeOptionsHtml('pxWasteTypes'));
   if(!document.getElementById('trUnitsList')) document.body.insertAdjacentHTML('beforeend', `<datalist id="trUnitsList">${TR_UNITS.map(u=>`<option value="${u}">`).join('')}</datalist>`);
   fromWhSel.addEventListener('change', refill);
   refill();
@@ -5083,6 +5113,7 @@ function openTransferModal(prefill, editId){
         fromItemName: it?it.name:name,
         fromQty: Number(r.querySelector('.tr_qty').value),
         unit: (it && unitIsClear(it.unit)) ? it.unit : unit,
+        _row: r,
       };
     }).filter(r=>r.fromItemName || r.fromQty);
     if(!rows.length){ showToast('اكتب صنف وكمية'); return null; }
@@ -5091,8 +5122,16 @@ function openTransferModal(prefill, editId){
       if(!r.fromItemName){ showToast('فيه صف من غير اسم صنف'); return null; }
       if(!r.unit){ showToast(`اختار الوحدة لـ "${r.fromItemName}" (كيس / علبة / كرتونة / كجم...)`); return null; }
       if(!r.fromQty || r.fromQty<=0){ showToast(`اكتب كمية صحيحة لـ "${r.fromItemName}"`); return null; }
+      if(packExtraNeeded(fromWh)){
+        const x = packExtraRead(r._row, r.fromItemName);
+        if(x.err){ showToast(x.err); return null; }
+        Object.assign(r, x.data);
+      }
+      delete r._row;
     }
-    return {fromWh, toWh, notes, rows};
+    let order = '';
+    if(packExtraNeeded(fromWh)){ order = document.getElementById('f_trOrder').value.trim(); if(!order){ showToast('اكتب الأوردر / الدولة'); return null; } }
+    return {fromWh, toWh, notes, rows, order};
   }
   const phIn=document.getElementById('f_trPhotos');
   const updHint=()=>{ const req=photoRequired(fromWhSel.value); document.getElementById('trPhotoHint').textContent = req?'(مطلوبة عند التسليم)':'(اختياري)'; };
@@ -5109,9 +5148,9 @@ function openTransferModal(prefill, editId){
     }
     let t = draft;
     if(t){
-      t.toWarehouse = d.toWh; t.notes = d.notes; t.lines = d.rows;
+      t.toWarehouse = d.toWh; t.notes = d.notes; t.lines = d.rows; if(d.order) t.order = d.order; else delete t.order;
     } else {
-      t = {id:uid(), date:todayISO(), fromWarehouse:d.fromWh, toWarehouse:d.toWh, notes:d.notes, status:'draft',
+      t = {id:uid(), date:todayISO(), fromWarehouse:d.fromWh, toWarehouse:d.toWh, notes:d.notes, ...(d.order?{order:d.order}:{}), status:'draft',
            draftBy:userTag(), draftAt:new Date().toISOString(), lines:d.rows};
       DB.transfers.unshift(t);
     }
@@ -6249,6 +6288,52 @@ function hallRoster(dept){ DB.settings.hallWorkers = DB.settings.hallWorkers || 
 function hallDayName(d){ try{ return new Date(d+'T12:00:00').toLocaleDateString('ar-EG',{weekday:'long'}); }catch(e){ return ''; } }
 
 /* الهالك بتاع التقرير بيتسجل في DB.waste (تابة هالك القسم) — بيتمسح ويتعمل تاني مع كل تعديل */
+/* ===== تقرير صالة التعبئة التلقائي =====
+   تقرير واحد لكل يوم، بيتجمع من أذون الصرف اللي طالعة من مخزن التعبئة (المسلّمة أو المستلمة).
+   - استلموا = المستلم من التصنيع، عبّوا = كمية الإذن، الهالك = الهالك ونوعه.
+   - لو الإذن اترفض/اتلغى/اتحذف، الجزء بتاعه بيتشال، ولو اليوم فضي التقرير نفسه بيتمسح.
+   - مسؤول الصالة والملاحظات اللي بتتكتب بإيد على التقرير بتفضل زي ما هي. */
+function autoPackHallId(date){ return 'hpauto_'+date; }
+function packTrForHall(t){
+  return t && !isAddReq(t) && t.fromWarehouse==='packaging' && ['pending','received'].includes(trStatus(t))
+    && trLines(t).some(l=>Number(l.recvQty)>0);
+}
+function buildAutoPackHall(date, trs){
+  const products=[], wMap={}, orders=[];
+  trs.forEach(t=>{
+    if(t.order && !orders.includes(t.order)) orders.push(t.order);
+    trLines(t).forEach(l=>{
+      if(!(Number(l.recvQty)>0)) return;
+      products.push({name:l.fromItemName, received:Number(l.recvQty), recUnit:hu(l.recvUnit), packed:Number(l.fromQty)||0, packedUnit:l.unit||''});
+      if(Number(l.wasteQty)>0){ const type=String(l.wasteType||'').trim()||'غير محدد', unit=hu(l.wasteUnit), k=type+'|'+unit;
+        wMap[k]=wMap[k]||{type, qty:0, unit}; wMap[k].qty=Math.round((wMap[k].qty+Number(l.wasteQty))*100)/100; }
+    });
+  });
+  return {date, order:orders.join('، '), products, waste:Object.values(wMap), srcTransfers:trs.map(t=>t.id)};
+}
+function syncAutoPackHall(){
+  if(!DB || !Array.isArray(DB.transfers)) return;
+  DB.hallReports = DB.hallReports || [];
+  const byDate={};
+  DB.transfers.filter(packTrForHall).forEach(t=>{ const d=trDocDate(t); (byDate[d]=byDate[d]||[]).push(t); });
+  const dates=new Set([...Object.keys(byDate), ...DB.hallReports.filter(r=>r.autoFromTransfers).map(r=>r.date)]);
+  dates.forEach(date=>{
+    const id=autoPackHallId(date);
+    const cur=DB.hallReports.find(r=>r.id===id);
+    const trs=(byDate[date]||[]).sort((a,b)=>String(a.sentAt||'').localeCompare(String(b.sentAt||'')));
+    if(!trs.length){
+      if(cur){ DB.hallReports=DB.hallReports.filter(r=>r.id!==id); DB.waste=(DB.waste||[]).filter(w=>w.hallRef!==id); }
+      return;
+    }
+    const data=buildAutoPackHall(date, trs);
+    const key=o=>JSON.stringify([o.date,o.order,o.products,o.waste,o.srcTransfers]);
+    if(cur && key(cur)===key(data)) return;
+    let r=cur;
+    if(r){ Object.assign(r, data, {updatedAt:new Date().toISOString()}); }
+    else { r={id, dept:'packaging', ...data, supervisor:'', notes:'', autoFromTransfers:true, by:'تلقائي من أذون الصرف', createdAt:new Date().toISOString()}; DB.hallReports.unshift(r); }
+    hallSyncWaste(r);
+  });
+}
 function hallSyncWaste(r){
   DB.waste = (DB.waste||[]).filter(w=>w.hallRef!==r.id);
   const lbl = whLabel(r.dept), total = hallTotal(r), mu = hallMainUnit(r);
@@ -6289,7 +6374,7 @@ function renderHallTab(dept){
     <div class="panel-body">${list.length?`<div class="table-wrap"><table>
       <thead><tr><th>التاريخ</th><th>الأوردر</th><th>الأصناف</th><th>${dept==='packaging'?'استلموا':'الإنتاج'}</th>${dept==='manufacturing'?'<th>الحلل</th>':''}<th>الهالك</th><th>النسبة</th><th></th></tr></thead>
       <tbody>${list.map(r=>`<tr>
-        <td><div style="font-weight:800">${fmtDateAr(r.date)}</div><div class="muted" style="font-size:11px">${esc(hallDayName(r.date))} · ${esc(hallNo(r))}</div></td>
+        <td><div style="font-weight:800">${fmtDateAr(r.date)}</div><div class="muted" style="font-size:11px">${esc(hallDayName(r.date))} · ${esc(hallNo(r))}</div>${r.autoFromTransfers?`<span class="pill pill-ok" style="font-size:10.5px;margin-top:3px;display:inline-block" title="بيتحدّث لوحده من أذون الصرف — عشان تعدّله عدّل إذن الصرف">⚡ تلقائي من أذون الصرف (${(r.srcTransfers||[]).length})</span>`:''}</td>
         <td><span class="pill pill-navy">${esc(r.order||'—')}</span></td>
         <td style="font-size:12.5px">${(r.products||[]).map(p=>esc(p.name)).join('<br>')}</td>
         <td class="num">${hallGroupStr(hallRecGroups(r))}</td>
@@ -6298,7 +6383,7 @@ function renderHallTab(dept){
         <td>${pctPill(hallPct(r))}</td>
         <td><div class="btn-icon-row">
           <button class="btn btn-sm btn-primary" data-hlprint="${r.id}">${svgIcon('print','sm')} طباعة</button>
-          ${can?`<button class="icon-btn" data-hledit="${r.id}" title="تعديل">${svgIcon('edit','sm')}</button><button class="icon-btn danger" data-hldel="${r.id}" title="حذف">${svgIcon('trash','sm')}</button>`:''}
+          ${can&&!r.autoFromTransfers?`<button class="icon-btn" data-hledit="${r.id}" title="تعديل">${svgIcon('edit','sm')}</button><button class="icon-btn danger" data-hldel="${r.id}" title="حذف">${svgIcon('trash','sm')}</button>`:''}
         </div></td></tr>`).join('')}</tbody></table></div>`
       : `<div class="empty-state">${svgIcon('production')}<div>${hallReportsOf(dept).length?'مفيش تقارير في الفترة دي':'لسه مفيش تقارير — دوس "+ تقرير جديد"'}</div></div>`}</div>
   </div>`;
