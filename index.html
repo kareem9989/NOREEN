@@ -4158,7 +4158,7 @@ function renderTransfersTab(){
         ${list.map(t=>{
           const st = TR_STATUS[trStatus(t)];
           const lines = trLines(t);
-          const itemLabel = lines.map(ln=> (ln.fromItemName===ln.toItemName||!ln.toItemName ? esc(ln.fromItemName) : `${esc(ln.fromItemName)} ← ${esc(ln.toItemName)}`) + (ln.order?` <span class="muted" style="font-size:11px">(${esc(ln.order)})</span>`:'')).join('<br>');
+          const itemLabel = lines.map(ln=> (ln.fromItemName===ln.toItemName||!ln.toItemName ? esc(ln.fromItemName) : `${esc(ln.fromItemName)} ← ${esc(ln.toItemName)}`) + (ln.order?` <span class="muted" style="font-size:11px">(${esc(ln.order)})</span>`:'') + (isAddReq(t)?arExtraHtml(ln):'')).join('<br>');
           const sentQty = lines.map(ln=> fmtNum(ln.fromQty)+trUnitLabel(ln)).join('<br>');
           const recQty = trStatus(t)==='received' ? lines.map(ln=>{
             const r = Number(ln.toQty), s2 = Number(ln.fromQty);
@@ -4341,6 +4341,14 @@ function applyTransferEffects(t){
 // المرسل يقدر يعدّل تحويله طول ما المستلم لسه ماأكدش الاستلام
 /* ===== إذن إضافة: الإنتاج التام بيطلب إضافة أصناف من التعبئة، والتعبئة بتوافق ===== */
 function isAddReq(t){ return t && t.kind==='add'; }
+// سطر تحت الصنف في إذن الإضافة: المستلم من التصنيع + الهالك ونوعه (للتسجيل بس — مش بيأثر على الرصيد)
+function arExtraHtml(ln){
+  if(!ln || (ln.recvQty===undefined && ln.wasteQty===undefined)) return '';
+  const p=[];
+  if(ln.recvQty!==undefined && ln.recvQty!=='') p.push(`المستلم من التصنيع: <b>${fmtNum(ln.recvQty)}${ln.recvUnit?' '+esc(ln.recvUnit):''}</b>`);
+  if(ln.wasteQty!==undefined && ln.wasteQty!=='') p.push(Number(ln.wasteQty)>0 ? `الهالك: <b style="color:var(--danger)">${fmtNum(ln.wasteQty)}${ln.wasteUnit?' '+esc(ln.wasteUnit):''}</b>${ln.wasteType?` — ${esc(ln.wasteType)}`:''}` : 'الهالك: 0');
+  return p.length ? `<div class="muted" style="font-size:11px;font-weight:500;">${p.join(' · ')}</div>` : '';
+}
 function canMakeAddReq(){ return !isViewer() && (isAllWhUser() || myWarehouse()==='finished'); }
 function canApproveAdd(t){ return isAddReq(t) && trStatus(t)==='request' && !isViewer() && (myWarehouse()==='packaging' || isAllWhUser()); }
 function canCancelAdd(t){ return isAddReq(t) && trStatus(t)==='request' && !isViewer() && (myWarehouse()==='finished' || isAllWhUser()); }
@@ -4355,6 +4363,7 @@ function openAddReqModal(editId){
     <div class="modal-head"><h3>${t?'تعديل إذن إضافة':'إذن إضافة جديد'} — من التعبئة للإنتاج التام</h3><button class="modal-close" id="closeX">✕</button></div>
     <div class="modal-body">
       <datalist id="arNames">${names.map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
+      <datalist id="arWasteTypes">${[...new Set(['كسر','تلف عبوة','تغليف بايظ','وزن ناقص', ...(DB.transfers||[]).filter(isAddReq).flatMap(x=>trLines(x).map(l=>String(l.wasteType||'').trim()))].filter(Boolean))].map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
       <div class="field"><label>📅 التاريخ</label><input type="date" id="ar_date" value="${t?esc(t.docDate||todayISO()):todayISO()}" max="${todayISO()}"></div>
       <div class="field"><label>الأصناف اللي عايز تضيفها للإنتاج التام *</label><div id="arRows" style="display:flex;flex-direction:column;gap:8px;"></div>
         <button type="button" class="btn btn-ghost btn-sm" id="arAdd" style="margin-top:8px;">+ صنف تاني</button></div>
@@ -4368,12 +4377,19 @@ function openAddReqModal(editId){
   const wrap=document.getElementById('arRows');
   function addRow(v){
     v=v||{}; const d=document.createElement('div'); d.className='ar-row'; const first=!wrap.children.length;
-    d.style.cssText='display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;';
-    d.innerHTML=`<div class="field" style="flex:2;margin:0;min-width:170px;"><label>${first?'الصنف':''}</label><input type="text" class="ar_name" list="arNames" placeholder="اسم الصنف" value="${esc(v.fromItemName||'')}"></div>
-      <div class="field" style="flex:.9;margin:0;min-width:90px;"><label>${first?'الكمية':''}</label><input type="number" step="0.01" min="0" class="ar_qty" placeholder="0" value="${v.fromQty??''}"></div>
-      <div class="field" style="flex:1;margin:0;min-width:105px;"><label>${first?'الوحدة':''}</label>${unitSelectHtml(null, v.unit||'كرتونة', 'ar_unit')}</div>
-      <div class="field" style="flex:1.3;margin:0;min-width:140px;"><label>${first?'الأوردر':''}</label><select class="ar_order"><option value="">— بدون أوردر —</option>${orders.map(o=>`<option value="${esc(o)}" ${v.order===o?'selected':''}>${esc(o)}</option>`).join('')}</select></div>
+    d.style.cssText='display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;padding:10px;border:1px solid var(--border);border-radius:10px;';
+    d.innerHTML=`<div class="field" style="flex:2;margin:0;min-width:170px;"><label>الصنف</label><input type="text" class="ar_name" list="arNames" placeholder="اسم الصنف" value="${esc(v.fromItemName||'')}"></div>
+      <div class="field" style="flex:1;margin:0;min-width:110px;"><label>المستلم من التصنيع *</label><input type="number" step="0.01" min="0" class="ar_recv" placeholder="0" value="${v.recvQty??''}"></div>
+      <div class="field" style="flex:1;margin:0;min-width:105px;"><label>وحدة المستلم</label>${unitSelectHtml(null, v.recvUnit||'كجم', 'ar_recvUnit')}</div>
+      <div class="field" style="flex:.9;margin:0;min-width:90px;"><label>الكمية المضافة للتام</label><input type="number" step="0.01" min="0" class="ar_qty" placeholder="0" value="${v.fromQty??''}"></div>
+      <div class="field" style="flex:1;margin:0;min-width:105px;"><label>الوحدة</label>${unitSelectHtml(null, v.unit||'كرتونة', 'ar_unit')}</div>
+      <div class="field" style="flex:1.3;margin:0;min-width:140px;"><label>الأوردر</label><select class="ar_order"><option value="">— بدون أوردر —</option>${orders.map(o=>`<option value="${esc(o)}" ${v.order===o?'selected':''}>${esc(o)}</option>`).join('')}</select></div>
       <button type="button" class="icon-btn danger" title="حذف">${svgIcon('trash','sm')}</button>
+      <div style="flex-basis:100%;display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;">
+        <div class="field" style="flex:1;margin:0;min-width:110px;"><label>الهالك قد إيه *</label><input type="number" step="0.01" min="0" class="ar_wQty" placeholder="0" value="${v.wasteQty??''}"></div>
+        <div class="field" style="flex:1;margin:0;min-width:105px;"><label>وحدة الهالك</label>${unitSelectHtml(null, v.wasteUnit||'كجم', 'ar_wUnit')}</div>
+        <div class="field" style="flex:2;margin:0;min-width:160px;"><label>نوع الهالك</label><input type="text" class="ar_wType" list="arWasteTypes" placeholder="مثال: كسر / تلف عبوة" value="${esc(v.wasteType||'')}"></div>
+      </div>
       <div class="muted ar_hint" style="font-size:11px;flex-basis:100%;margin-top:-4px;"></div>`;
     wrap.appendChild(d);
     d.querySelector('.icon-btn').onclick=()=>{ if(wrap.children.length>1) d.remove(); else showToast('لازم صنف واحد على الأقل'); };
@@ -4387,12 +4403,21 @@ function openAddReqModal(editId){
   (t?trLines(t):[{}]).forEach(addRow);
   document.getElementById('arAdd').addEventListener('click',()=>addRow());
   document.getElementById('saveBtn').addEventListener('click',async ()=>{
-    const rows=[...wrap.querySelectorAll('.ar-row')].map(d=>({fromItemName:d.querySelector('.ar_name').value.trim(), fromQty:Number(d.querySelector('.ar_qty').value), unit:d.querySelector('.ar_unit').value, order:d.querySelector('.ar_order').value})).filter(r=>r.fromItemName||r.fromQty);
+    const rows=[...wrap.querySelectorAll('.ar-row')].map(d=>({fromItemName:d.querySelector('.ar_name').value.trim(), fromQty:Number(d.querySelector('.ar_qty').value), unit:d.querySelector('.ar_unit').value, order:d.querySelector('.ar_order').value,
+      recvRaw:d.querySelector('.ar_recv').value.trim(), recvUnit:d.querySelector('.ar_recvUnit').value,
+      wasteRaw:d.querySelector('.ar_wQty').value.trim(), wasteUnit:d.querySelector('.ar_wUnit').value, wasteType:d.querySelector('.ar_wType').value.trim()})).filter(r=>r.fromItemName||r.fromQty||r.recvRaw||r.wasteRaw);
     if(!rows.length){ showToast('اكتب صنف وكمية'); return; }
     for(const r of rows){
       if(!r.fromItemName){ showToast('فيه صف من غير اسم صنف'); return; }
+      if(!(Number(r.recvRaw)>0)){ showToast(`اكتب كمية الإنتاج المستلم من التصنيع لـ "${r.fromItemName}"`); return; }
+      if(!r.recvUnit){ showToast(`اختار وحدة المستلم من التصنيع لـ "${r.fromItemName}"`); return; }
       if(!(r.fromQty>0)){ showToast(`اكتب الكمية لـ "${r.fromItemName}"`); return; }
       if(!r.unit){ showToast(`اختار الوحدة لـ "${r.fromItemName}"`); return; }
+      if(r.wasteRaw==='' || !(Number(r.wasteRaw)>=0)){ showToast(`اكتب الهالك قد إيه لـ "${r.fromItemName}" (لو مفيش هالك اكتب 0)`); return; }
+      if(Number(r.wasteRaw)>0 && !r.wasteUnit){ showToast(`اختار وحدة الهالك لـ "${r.fromItemName}"`); return; }
+      if(Number(r.wasteRaw)>0 && !r.wasteType){ showToast(`اكتب نوع الهالك لـ "${r.fromItemName}"`); return; }
+      r.recvQty=Number(r.recvRaw); r.wasteQty=Number(r.wasteRaw); delete r.recvRaw; delete r.wasteRaw;
+      if(!(r.wasteQty>0)){ r.wasteType=''; }
     }
     const date=document.getElementById('ar_date').value||todayISO(), notes=document.getElementById('ar_notes').value.trim();
     if(t){
@@ -4437,7 +4462,7 @@ function openAddDecision(id, approve){
     <div class="modal-body">
       <div class="muted" style="font-size:12.5px;margin-bottom:10px;">من ${esc(t.sentBy||'—')} · ${fmtDateAr(trDocDate(t))}${t.notes?' · '+esc(t.notes):''}</div>
       <div class="table-wrap"><table><thead><tr><th>الصنف</th><th>الكمية</th><th>الأوردر</th><th>رصيده في التعبئة</th></tr></thead><tbody>
-        ${lines.map(l=>{ const it=whFind(DB.whPackaging||[], l.fromItemName, l.unit); return `<tr><td style="font-weight:700">${esc(l.fromItemName)}</td><td class="num">${fmtNum(l.fromQty)} ${esc(l.unit||'')}</td><td>${esc(l.order||'—')}</td>
+        ${lines.map(l=>{ const it=whFind(DB.whPackaging||[], l.fromItemName, l.unit); return `<tr><td style="font-weight:700">${esc(l.fromItemName)}${arExtraHtml(l)}</td><td class="num">${fmtNum(l.fromQty)} ${esc(l.unit||'')}</td><td>${esc(l.order||'—')}</td>
           <td class="num">${it?`${fmtNum(it.balance)} ${esc(unitShow(it.unit))}${Number(l.fromQty)>Number(it.balance)?' <span style="color:var(--danger)">(مش كفاية)</span>':''}`:'<span class="muted">مش متسجل — هيتضاف من غير خصم</span>'}</td></tr>`; }).join('')}
       </tbody></table></div>
       ${approve?'':`<div class="field" style="margin-top:10px;"><label>سبب الرفض *</label><input type="text" id="ad_reason" placeholder="مثال: الكمية مش مظبوطة / الصنف لسه ماتعبّاش"></div>`}
